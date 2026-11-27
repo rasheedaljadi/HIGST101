@@ -5,6 +5,7 @@ use Webkul\Admin\Http\Controllers\Sales\BookingController;
 use Webkul\Admin\Http\Controllers\Sales\CartController;
 use Webkul\Admin\Http\Controllers\Sales\InvoiceController;
 use Webkul\Admin\Http\Controllers\Sales\OrderController;
+use Webkul\Admin\Http\Controllers\Sales\QuotationController;
 use Webkul\Admin\Http\Controllers\Sales\RefundController;
 use Webkul\Admin\Http\Controllers\Sales\RMA\CustomFieldController;
 use Webkul\Admin\Http\Controllers\Sales\RMA\ReasonController;
@@ -18,6 +19,27 @@ use Webkul\Admin\Http\Controllers\Sales\TransactionController;
  * Sales routes.
  */
 Route::prefix('sales')->group(function () {
+    /**
+     * Quotations routes.
+     */
+    Route::controller(QuotationController::class)->prefix('quotations')->group(function () {
+        Route::get('', 'index')->name('admin.sales.quotations.index');
+        Route::get('create', 'create')->name('admin.sales.quotations.create');
+        Route::post('create', 'store')->name('admin.sales.quotations.store');
+        Route::get('view/{id}', 'view')->name('admin.sales.quotations.view');
+        Route::get('edit/{id}', 'edit')->name('admin.sales.quotations.edit');
+        Route::match(['put', 'post'], 'edit/{id}', 'update')->name('admin.sales.quotations.update');
+        Route::match(['delete', 'post'], 'delete/{id}', 'delete')->name('admin.sales.quotations.delete');
+        Route::get('print/{id}', 'printQuotation')->name('admin.sales.quotations.print');
+        Route::get('stats', 'stats')->name('admin.sales.quotations.stats');
+        Route::get('search-customers', 'searchCustomers')->name('admin.sales.quotations.search_customers');
+        Route::get('search-products', 'searchProducts')->name('admin.sales.quotations.search_products');
+        Route::get('{id}/conversion-data', 'getConversionData')->name('admin.sales.quotations.conversion_data');
+        Route::get('{id}/convert', 'convert')->name('admin.sales.quotations.convert');
+        Route::get('convert/{id}', 'convert');
+        Route::post('{id}/convert-to-order', 'convertToOrder')->name('admin.sales.quotations.convert_to_order');
+    });
+
     /**
      * Invoices routes.
      */

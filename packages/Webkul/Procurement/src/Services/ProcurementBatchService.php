@@ -349,10 +349,7 @@ class ProcurementBatchService
                     }
 
                     if ($import) {
-                        $isChoice = $import->isChoice() || (
-                            stripos($import->shipping_company ?? '', 'selection') !== false ||
-                            stripos($import->shipping_company ?? '', 'choice') !== false
-                        );
+                        $isChoice = $import->isChoice();
                         if (! $isChoice && $import->base_shipping_cost !== null && (float) $import->base_shipping_cost > 0) {
                             if (! in_array($import->id, $processedImportIds, true)) {
                                 $poShippingTotal += (float) $import->base_shipping_cost;

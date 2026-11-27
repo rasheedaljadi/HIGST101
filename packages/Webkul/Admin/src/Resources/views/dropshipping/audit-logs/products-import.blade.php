@@ -275,9 +275,8 @@
                                     @if($log->base_shipping_cost !== null)
                                         @php
                                             $shippingCompany = $log->shipping_company ?? '';
-                                            $isChoice = stripos($shippingCompany, 'selection') !== false 
-                                                || stripos($shippingCompany, 'choice') !== false 
-                                                || !empty($snapshot['is_choice']) 
+                                            $isChoice = \App\Models\AliExpressProductImport::isChoiceCompanyOrCode($shippingCompany)
+                                                || !empty($snapshot['is_choice'])
                                                 || !empty($snapshot['shipping']['is_choice']);
                                         @endphp
 

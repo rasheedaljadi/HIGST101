@@ -30,12 +30,16 @@ class WalletTopUpWebhookController extends Controller
         $secret = config("payment_methods.{$gateway}.webhook_secret") ?? env(strtoupper($gateway).'_WEBHOOK_SECRET');
         $signature = $request->header('X-Signature') ?? $request->header('Stripe-Signature') ?? $request->header('X-Webhook-Signature') ?? $request->input('signature');
 
-        if ($secret) {
-            if (! $signature || ! $this->validateSignature($request->getContent(), $signature, $secret)) {
-                Log::warning("HIGEST Wallet: Unauthorized webhook signature for gateway [{$gateway}]");
+        if (empty($secret)) {
+            Log::warning("HIGEST Wallet: Webhook rejected for gateway [{$gateway}]: missing webhook secret configuration.");
 
-                return response()->json(['error' => 'Invalid or missing webhook signature.'], 401);
-            }
+            return response()->json(['error' => 'Webhook gateway is not configured.'], 403);
+        }
+
+        if (! $signature || ! $this->validateSignature($request->getContent(), $signature, $secret)) {
+            Log::warning("HIGEST Wallet: Unauthorized webhook signature for gateway [{$gateway}]");
+
+            return response()->json(['error' => 'Invalid or missing webhook signature.'], 401);
         }
 
         $topupId = $request->input('topup_id') ?? $request->input('reference_id');

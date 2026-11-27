@@ -2,6 +2,7 @@
 
 namespace App\Services\AliExpress;
 
+use App\Models\AliExpressProductImport;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -134,15 +135,10 @@ class AliExpressFreightService
         $serviceName = (string) ($best['service_name'] ?? '');
 
         $isChoice = (bool) (
-            ($company !== null && (
-                stripos($company, 'selection') !== false ||
-                stripos($company, 'choice') !== false
-            )) ||
-            stripos($code, 'selection') !== false ||
-            stripos($code, 'choice') !== false ||
-            stripos($serviceName, 'selection') !== false ||
-            stripos($serviceName, 'choice') !== false ||
-            ! empty($best['is_choice'])
+            AliExpressProductImport::isChoiceCompanyOrCode($company)
+            || AliExpressProductImport::isChoiceCompanyOrCode($code)
+            || AliExpressProductImport::isChoiceCompanyOrCode($serviceName)
+            || ! empty($best['is_choice'])
         );
 
         return [

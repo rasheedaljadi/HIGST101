@@ -90,6 +90,22 @@ class AliExpressProductImport extends Model
     }
 
     /**
+     * Determine whether a shipping company name, code, or service label
+     * corresponds to AliExpress Choice / Consolidated Direct fulfillment.
+     */
+    public static function isChoiceCompanyOrCode(?string $value): bool
+    {
+        if ($value === null || trim($value) === '') {
+            return false;
+        }
+
+        return stripos($value, 'selection') !== false
+            || stripos($value, 'choice') !== false
+            || stripos($value, 'CAINIAO_CONSOLIDATION') !== false
+            || preg_match('/aliexpress\s+direct/i', $value) === 1;
+    }
+
+    /**
      * Determine if this product is tagged as Choice / AliExpress Commitment.
      */
     public function isChoice(): bool
@@ -104,14 +120,8 @@ class AliExpressProductImport extends Model
             }
         }
 
-        if ($this->shipping_company) {
-            $company = $this->shipping_company;
-            if (
-                stripos($company, 'selection') !== false ||
-                stripos($company, 'choice') !== false
-            ) {
-                return true;
-            }
+        if (static::isChoiceCompanyOrCode($this->shipping_company)) {
+            return true;
         }
 
         return false;

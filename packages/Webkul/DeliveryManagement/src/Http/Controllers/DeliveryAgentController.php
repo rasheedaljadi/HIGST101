@@ -73,16 +73,7 @@ class DeliveryAgentController extends Controller
         /** @var DeliveryAssignment $assignment */
         $assignment = DeliveryAssignment::with(['order', 'deliveryPoint', 'attemptLogs', 'cashCollections'])->findOrFail($id);
 
-        $isAdmin = ($user->role?->permission_type === 'all' || $user->role?->name === 'Administrator');
-
-        // Access control
-        if (! isset($user->delivery_point_id) || ! $user->delivery_point_id) {
-            if ($assignment->delivery_boy_id !== $user->id && ! $isAdmin) {
-                abort(403, 'Unauthorized access to assignment.');
-            }
-        } elseif ($assignment->delivery_point_id !== (int) $user->delivery_point_id && ! $isAdmin) {
-            abort(403, 'Unauthorized access to assignment.');
-        }
+        $this->authorizeAssignmentAccess($assignment, $user);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -102,6 +93,8 @@ class DeliveryAgentController extends Controller
         $user = Auth::guard('admin')->user();
         /** @var DeliveryAssignment $assignment */
         $assignment = DeliveryAssignment::findOrFail($id);
+
+        $this->authorizeAssignmentAccess($assignment, $user);
 
         try {
             $updated = $this->deliveryLifecycleService->startDelivery($assignment, $user->id);
@@ -127,6 +120,8 @@ class DeliveryAgentController extends Controller
         $user = Auth::guard('admin')->user();
         /** @var DeliveryAssignment $assignment */
         $assignment = DeliveryAssignment::findOrFail($id);
+
+        $this->authorizeAssignmentAccess($assignment, $user);
 
         try {
             $updated = $this->deliveryLifecycleService->confirmArrivalAtPoint(
@@ -156,6 +151,8 @@ class DeliveryAgentController extends Controller
         $user = Auth::guard('admin')->user();
         /** @var DeliveryAssignment $assignment */
         $assignment = DeliveryAssignment::findOrFail($id);
+
+        $this->authorizeAssignmentAccess($assignment, $user);
 
         $request->validate([
             'collected_amount' => 'nullable|numeric|min:0',
@@ -205,6 +202,8 @@ class DeliveryAgentController extends Controller
         /** @var DeliveryAssignment $assignment */
         $assignment = DeliveryAssignment::findOrFail($id);
 
+        $this->authorizeAssignmentAccess($assignment, $user);
+
         $request->validate([
             'reason' => 'required|string|max:500',
             'schedule_retry' => 'nullable|boolean',
@@ -228,6 +227,22 @@ class DeliveryAgentController extends Controller
                 'success' => false,
                 'message' => $e->getMessage(),
             ], 422);
+        }
+    }
+
+    /**
+     * Authorize that the current admin/courier has access to this assignment.
+     */
+    protected function authorizeAssignmentAccess(DeliveryAssignment $assignment, $user): void
+    {
+        $isAdmin = ($user->role?->permission_type === 'all' || $user->role?->name === 'Administrator');
+
+        if (! isset($user->delivery_point_id) || ! $user->delivery_point_id) {
+            if ($assignment->delivery_boy_id !== $user->id && ! $isAdmin) {
+                abort(403, 'Unauthorized access to assignment.');
+            }
+        } elseif ($assignment->delivery_point_id !== (int) $user->delivery_point_id && ! $isAdmin) {
+            abort(403, 'Unauthorized access to assignment.');
         }
     }
 }

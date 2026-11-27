@@ -4,10 +4,15 @@ namespace Webkul\MobileApi\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use GraphQL\Error\DebugFlag;
+use GraphQL\Error\Error;
 use GraphQL\GraphQL;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\PersonalAccessToken;
+use Webkul\Checkout\Facades\Cart;
+use Webkul\Checkout\Repositories\CartRepository;
 use Webkul\Customer\Models\Customer;
 use Webkul\MobileApi\GraphQL\Context;
 use Webkul\MobileApi\GraphQL\Schema;
@@ -65,22 +70,33 @@ class GraphQLController extends Controller
 
             if ($customer && auth()->guard('customer')) {
                 auth()->guard('customer')->setUser($customer);
-                \Webkul\Checkout\Facades\Cart::initCart($customer);
+                Cart::initCart($customer);
             }
         } catch (\Throwable $e) {
             $customer = null;
         }
 
-        // Restore guest cart if token or header provided
+        // Restore guest cart if token provided safely
         if (! $customer) {
+            $cachedCartId = $bearerToken ? Cache::get("mobile_guest_cart_{$bearerToken}") : null;
             $cartId = $request->header('X-CART-ID') ?? $request->header('X-Cart-Id');
-            if (! $cartId && $bearerToken) {
-                $cartId = \Illuminate\Support\Facades\Cache::get("mobile_guest_cart_{$bearerToken}");
+
+            $allowedCartId = null;
+            if ($cachedCartId) {
+                if (! $cartId || (int) $cartId === (int) $cachedCartId) {
+                    $allowedCartId = $cachedCartId;
+                }
+            } elseif (Cart::getCart()) {
+                $sessionCartId = Cart::getCart()->id;
+                if (! $cartId || (int) $cartId === (int) $sessionCartId) {
+                    $allowedCartId = $sessionCartId;
+                }
             }
-            if ($cartId) {
-                $existingCart = app(\Webkul\Checkout\Repositories\CartRepository::class)->find($cartId);
-                if ($existingCart && $existingCart->is_active) {
-                    \Webkul\Checkout\Facades\Cart::setCart($existingCart);
+
+            if ($allowedCartId) {
+                $existingCart = app(CartRepository::class)->find($allowedCartId);
+                if ($existingCart && $existingCart->is_active && (bool) $existingCart->is_guest) {
+                    Cart::setCart($existingCart);
                 }
             }
         }
@@ -101,14 +117,14 @@ class GraphQLController extends Controller
         );
 
         // Persist guest cart to cache for subsequent calls
-        $activeCart = \Webkul\Checkout\Facades\Cart::getCart();
+        $activeCart = Cart::getCart();
         if ($activeCart && ! $customer && $bearerToken) {
-            \Illuminate\Support\Facades\Cache::put("mobile_guest_cart_{$bearerToken}", $activeCart->id, now()->addDays(30));
+            Cache::put("mobile_guest_cart_{$bearerToken}", $activeCart->id, now()->addDays(30));
         }
 
         if (! empty($result->errors)) {
             foreach ($result->errors as $error) {
-                \Illuminate\Support\Facades\Log::error('[MobileApi GraphQL Error] '.$error->getMessage(), [
+                Log::error('[MobileApi GraphQL Error] '.$error->getMessage(), [
                     'previous' => $error->getPrevious()?->getMessage(),
                     'trace' => $error->getPrevious()?->getTraceAsString(),
                     'query' => $query,
@@ -117,7 +133,7 @@ class GraphQLController extends Controller
             }
         }
 
-        $result->setErrorFormatter(function (\GraphQL\Error\Error $error) {
+        $result->setErrorFormatter(function (Error $error) {
             $prev = $error->getPrevious();
             $msg = $prev ? $prev->getMessage() : $error->getMessage();
 

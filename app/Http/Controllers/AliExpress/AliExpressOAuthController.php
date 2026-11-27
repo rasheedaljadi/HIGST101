@@ -74,17 +74,18 @@ class AliExpressOAuthController extends Controller
             ], 400);
         }
 
-        // Validate state (CSRF) when present in the session.
+        // Validate state (CSRF) strictly.
         $expectedState = $request->session()->pull('aliexpress_oauth_state');
+        $receivedState = (string) $request->query('state');
 
-        if ($expectedState !== null && $request->query('state') !== $expectedState) {
-            Log::channel('aliexpress')->warning('AliExpress callback state mismatch', [
+        if (empty($expectedState) || ! hash_equals((string) $expectedState, $receivedState)) {
+            Log::channel('aliexpress')->warning('AliExpress callback state mismatch or missing', [
                 'expected' => $expectedState,
-                'received' => $request->query('state'),
+                'received' => $receivedState,
             ]);
 
             return response()->json([
-                'message' => 'Invalid OAuth state. Possible CSRF attempt.',
+                'message' => 'Invalid or missing OAuth state. Possible CSRF attempt.',
             ], 419);
         }
 

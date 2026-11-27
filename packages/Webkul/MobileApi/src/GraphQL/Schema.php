@@ -24,6 +24,7 @@ use Webkul\Customer\Repositories\CustomerAddressRepository;
 use Webkul\Customer\Repositories\CustomerRepository;
 use Webkul\Customer\Repositories\WishlistRepository;
 use Webkul\DeliveryManagement\Models\DeliveryAssignment;
+use Webkul\DeliveryManagement\Services\PaymentEligibilityChecker;
 use Webkul\MobileApi\GraphQL\Types\CartTypes;
 use Webkul\MobileApi\GraphQL\Types\CatalogTypes;
 use Webkul\MobileApi\GraphQL\Types\CustomerTypes;
@@ -35,6 +36,9 @@ use Webkul\Product\Repositories\ProductReviewRepository;
 use Webkul\Sales\Repositories\InvoiceRepository;
 use Webkul\Sales\Repositories\OrderRepository;
 use Webkul\Sales\Repositories\ShipmentRepository;
+use Webkul\Sales\Transformers\OrderAddressResource;
+use Webkul\Sales\Transformers\OrderItemResource;
+use Webkul\Sales\Transformers\OrderResource;
 use Webkul\Shipping\Facades\Shipping;
 use Webkul\Theme\Repositories\ThemeCustomizationRepository;
 use Webkul\Wallet\Models\WalletAccount;
@@ -308,8 +312,11 @@ class Schema
                         'id' => Type::id(),
                     ],
                     'resolve' => function ($root, $args, Context $context) {
-                        if (! empty($args['id'])) {
-                            return app(CustomerRepository::class)->find($args['id']) ?: $context->customer;
+                        if (! $context->customer) {
+                            return null;
+                        }
+                        if (! empty($args['id']) && (int) $args['id'] !== (int) $context->customer->id) {
+                            return null;
                         }
 
                         return $context->customer;
@@ -406,13 +413,21 @@ class Schema
                     'args' => [
                         'id' => Type::nonNull(Type::id()),
                     ],
-                    'resolve' => function ($root, $args) {
+                    'resolve' => function ($root, $args, Context $context) {
+                        if (! $context->customer) {
+                            return null;
+                        }
                         $id = $args['id'];
                         if (is_string($id) && str_contains($id, '/')) {
                             $id = (int) basename($id);
                         }
 
-                        return app(InvoiceRepository::class)->find($id);
+                        $invoice = app(InvoiceRepository::class)->find($id);
+                        if (! $invoice || (int) $invoice->order?->customer_id !== (int) $context->customer->id) {
+                            return null;
+                        }
+
+                        return $invoice;
                     },
                 ],
 
@@ -448,13 +463,21 @@ class Schema
                     'args' => [
                         'id' => Type::id(),
                     ],
-                    'resolve' => function ($root, $args) {
+                    'resolve' => function ($root, $args, Context $context) {
+                        if (! $context->customer) {
+                            return null;
+                        }
                         $id = $args['id'];
                         if (is_string($id) && str_contains($id, '/')) {
                             $id = (int) basename($id);
                         }
 
-                        return app(ShipmentRepository::class)->find($id);
+                        $shipment = app(ShipmentRepository::class)->find($id);
+                        if (! $shipment || (int) $shipment->order?->customer_id !== (int) $context->customer->id) {
+                            return null;
+                        }
+
+                        return $shipment;
                     },
                 ],
 
@@ -858,8 +881,8 @@ class Schema
                         }
 
                         // Filter by governorate rules if cart and checker are available
-                        if ($cart && class_exists(\Webkul\DeliveryManagement\Services\PaymentEligibilityChecker::class)) {
-                            $checker = app(\Webkul\DeliveryManagement\Services\PaymentEligibilityChecker::class);
+                        if ($cart && class_exists(PaymentEligibilityChecker::class)) {
+                            $checker = app(PaymentEligibilityChecker::class);
                             $methods = collect($methods)->filter(function ($m) use ($checker, $cart) {
                                 $code = $m['method'] ?? ($m->method ?? '');
 
@@ -1268,7 +1291,13 @@ class Schema
                         $input = $args['input'] ?? [];
                         $id = $input['addressId'] ?? ($input['id'] ?? null);
                         if ($id) {
-                            app(CustomerAddressRepository::class)->delete($id);
+                            $address = app(CustomerAddressRepository::class)->findOneWhere([
+                                'id' => $id,
+                                'customer_id' => $context->customer->id,
+                            ]);
+                            if ($address) {
+                                app(CustomerAddressRepository::class)->delete($address->id);
+                            }
                         }
 
                         return [
@@ -1810,7 +1839,7 @@ class Schema
                     'args' => [
                         'input' => CartTypes::createCheckoutAddressInput(),
                     ],
-                    'resolve' => function ($root, $args, Context $context = null) {
+                    'resolve' => function ($root, $args, ?Context $context = null) {
                         $input = $args['input'] ?? [];
 
                         $customer = $context?->customer ?? auth()->guard('customer')->user() ?? auth()->guard('sanctum')->user();
@@ -1907,7 +1936,7 @@ class Schema
                     'args' => [
                         'input' => CartTypes::createCheckoutShippingMethodInput(),
                     ],
-                    'resolve' => function ($root, $args, Context $context = null) {
+                    'resolve' => function ($root, $args, ?Context $context = null) {
                         $input = $args['input'] ?? [];
                         $method = $input['shippingMethod'] ?? ($input['shipping_method'] ?? '');
 
@@ -1951,7 +1980,7 @@ class Schema
                     'args' => [
                         'input' => CartTypes::createCheckoutPaymentMethodInput(),
                     ],
-                    'resolve' => function ($root, $args, Context $context = null) {
+                    'resolve' => function ($root, $args, ?Context $context = null) {
                         $input = $args['input'] ?? [];
                         $method = $input['paymentMethod'] ?? ($input['payment_method'] ?? '');
 
@@ -1982,7 +2011,7 @@ class Schema
                     'args' => [
                         'input' => TypeRegistry::json(),
                     ],
-                    'resolve' => function ($root, $args, Context $context = null) {
+                    'resolve' => function ($root, $args, ?Context $context = null) {
                         $input = $args['input'] ?? [];
 
                         $customer = $context?->customer ?? auth()->guard('customer')->user() ?? auth()->guard('sanctum')->user();
@@ -2002,15 +2031,22 @@ class Schema
                         if (! empty($input['receipt_image_base64']) || ! empty($input['receipt'])) {
                             $raw = $input['receipt_image_base64'] ?? $input['receipt'];
                             if (is_string($raw) && (str_starts_with($raw, 'data:image') || strlen($raw) > 100)) {
+                                $ext = 'jpg';
+                                $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
                                 if (preg_match('/^data:image\/(\w+);base64,/', $raw, $type)) {
+                                    $detectedExt = strtolower($type[1]);
+                                    if ($detectedExt === 'jpeg') {
+                                        $detectedExt = 'jpg';
+                                    }
+                                    if (! in_array($detectedExt, $allowedExtensions, true)) {
+                                        throw new \InvalidArgumentException('نوع ملف الإيصال غير مسموح به.');
+                                    }
+                                    $ext = $detectedExt;
                                     $raw = substr($raw, strpos($raw, ',') + 1);
-                                    $ext = strtolower($type[1]);
-                                } else {
-                                    $ext = 'jpg';
                                 }
                                 $decoded = base64_decode($raw);
                                 if ($decoded) {
-                                    $fileName = 'receipt_'.time().'_'.uniqid().'.'.$ext;
+                                    $fileName = 'receipt_'.time().'_'.uniqid('', true).'.'.$ext;
                                     $path = 'offline_payments/receipts/'.$fileName;
                                     Storage::disk('public')->put($path, $decoded);
                                     session(['checkout_receipt_path' => $path]);
@@ -2046,7 +2082,7 @@ class Schema
                         }
 
                         // Build robust order creation payload
-                        $resource = new \Webkul\Sales\Transformers\OrderResource($cart);
+                        $resource = new OrderResource($cart);
                         $data = $resource->toArray(request());
 
                         if ($cart->haveStockableItems()) {
@@ -2062,7 +2098,7 @@ class Schema
                                 $data['shipping_discount_amount'] = $rate->discount_amount;
                                 $data['base_shipping_discount_amount'] = $rate->base_discount_amount;
                                 if ($cart->shipping_address) {
-                                    $data['shipping_address'] = (new \Webkul\Sales\Transformers\OrderAddressResource($cart->shipping_address))->toArray(request());
+                                    $data['shipping_address'] = (new OrderAddressResource($cart->shipping_address))->toArray(request());
                                 }
                             }
                         }
@@ -2076,7 +2112,7 @@ class Schema
                         }
 
                         if (empty($data['items'])) {
-                            $data['items'] = \Webkul\Sales\Transformers\OrderItemResource::collection($cart->items)->toArray(request());
+                            $data['items'] = OrderItemResource::collection($cart->items)->toArray(request());
                         }
 
                         try {

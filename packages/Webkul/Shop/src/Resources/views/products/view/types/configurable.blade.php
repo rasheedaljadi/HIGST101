@@ -484,8 +484,9 @@
                         if (this.childAttributes.length == selectedOptionCount && configVariant) {
                             if (priceLabel) priceLabel.style.display = 'none';
 
-                            if (parseInt(configVariant.regular.price) > parseInt(configVariant.final.price)) {
+                            if (parseFloat(configVariant.regular.price) > parseFloat(configVariant.final.price)) {
                                 if (regularPrice) {
+                                    regularPrice.classList.remove('hidden');
                                     regularPrice.style.display = 'block';
                                     regularPrice.innerHTML = configVariant.regular.formatted_price;
                                 }
@@ -507,8 +508,24 @@
                         } else {
                             if (priceLabel) priceLabel.style.display = 'inline-block';
 
-                            if (finalPrice && this.config.regular) {
-                                finalPrice.innerHTML = this.config.regular.formatted_price;
+                            if (this.config.final && parseFloat(this.config.regular?.price ?? 0) > parseFloat(this.config.final?.price ?? 0)) {
+                                if (regularPrice) {
+                                    regularPrice.classList.remove('hidden');
+                                    regularPrice.style.display = 'block';
+                                    regularPrice.innerHTML = this.config.regular.formatted_price;
+                                }
+
+                                if (finalPrice) {
+                                    finalPrice.innerHTML = this.config.final.formatted_price;
+                                }
+                            } else {
+                                if (regularPrice) {
+                                    regularPrice.style.display = 'none';
+                                }
+
+                                if (finalPrice && this.config.regular) {
+                                    finalPrice.innerHTML = this.config.regular.formatted_price;
+                                }
                             }
 
                             this.$emitter.emit('configurable-variant-selected-event', 0);

@@ -15,7 +15,13 @@
     </x-slot>
 
     <!-- Page Content -->
-    <div class="container mt-8 px-[60px] max-lg:px-8">
-        {!! $page->html_content !!}
-    </div>
+    @if ($page->url_key === 'about-us')
+        <div class="w-full" v-pre>
+            {!! $page->html_content !!}
+        </div>
+    @else
+        <div class="container mt-8 px-[60px] max-lg:px-8">
+            {!! $page->html_content !!}
+        </div>
+    @endif
 </x-shop::layouts>

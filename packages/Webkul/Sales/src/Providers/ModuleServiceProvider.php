@@ -14,6 +14,8 @@ use Webkul\Sales\Models\OrderItemLifecycleStageView;
 use Webkul\Sales\Models\OrderLifecycleStageView;
 use Webkul\Sales\Models\OrderPayment;
 use Webkul\Sales\Models\OrderTransaction;
+use Webkul\Sales\Models\Quotation;
+use Webkul\Sales\Models\QuotationItem;
 use Webkul\Sales\Models\Refund;
 use Webkul\Sales\Models\RefundItem;
 use Webkul\Sales\Models\Shipment;
@@ -38,6 +40,8 @@ class ModuleServiceProvider extends CoreModuleServiceProvider
         OrderLifecycleStageView::class,
         OrderPayment::class,
         OrderTransaction::class,
+        Quotation::class,
+        QuotationItem::class,
         Refund::class,
         RefundItem::class,
         Shipment::class,

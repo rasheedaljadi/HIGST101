@@ -30,7 +30,7 @@ class OfflinePaymentAccountRequest extends FormRequest
             'channel_ids.*' => 'required|integer',
             'is_active' => 'sometimes|boolean',
             'sort_order' => 'nullable|integer',
-            'logo_path' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+            'logo_path' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
 
             'destinations' => 'required|array|min:1',
             'destinations.*.id' => 'nullable|integer',

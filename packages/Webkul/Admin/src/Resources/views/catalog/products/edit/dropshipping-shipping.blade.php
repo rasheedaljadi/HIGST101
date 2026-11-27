@@ -4,12 +4,7 @@
         : (json_decode((string) $import->payload_snapshot, true) ?? []);
 
     $shippingCompany = $import->shipping_company ?? '';
-    $isChoice = (bool) (
-        stripos($shippingCompany, 'selection') !== false 
-        || stripos($shippingCompany, 'choice') !== false 
-        || !empty($snapshot['is_choice']) 
-        || !empty($snapshot['shipping']['is_choice'])
-    );
+    $isChoice = $import->isChoice();
 
     $settings = \App\Models\AliExpressSetting::current();
     $includeShippingSetting = (bool) ($settings->include_shipping_in_price ?? false);

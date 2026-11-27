@@ -52,6 +52,12 @@ return [
         'sort' => 5,
         'icon' => '',
     ], [
+        'key' => 'sales.quotations',
+        'name' => 'admin::app.components.layouts.sidebar.quotations',
+        'route' => 'admin.sales.quotations.index',
+        'sort' => 6,
+        'icon' => '',
+    ], [
         'key' => 'sales.rma',
         'name' => 'admin::app.components.layouts.sidebar.rma',
         'route' => 'admin.sales.rma.requests.index',

@@ -72,7 +72,9 @@ class AliExpressShipping extends AbstractShipping
 
             $resolvedAny = true;
 
-            $baseCost += (float) $shipping->base_shipping_cost * $item->quantity;
+            if (! ($settings->exclude_choice_from_shipping_price && $shipping->isChoice())) {
+                $baseCost += (float) $shipping->base_shipping_cost * $item->quantity;
+            }
 
             // Delivery window = the slowest item in the cart.
             $minDays = max($minDays, (int) $shipping->shipping_min_days);

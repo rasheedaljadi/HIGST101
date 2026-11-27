@@ -4,6 +4,7 @@ namespace Webkul\Fulfillment\Services\Application;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Webkul\Fulfillment\Contracts\ExternalWebhookVerifierInterface;
 
 class ExternalInboxService
@@ -20,14 +21,18 @@ class ExternalInboxService
      */
     public function ingest(string $provider, string $eventId, string $eventType, array $payload, Request $request): array
     {
-        // 1. Verify Signature if verifier is configured
+        // 1. Verify Signature strictly (Fail Closed)
         $verifierClass = config("fulfillment.verifiers.{$provider}");
-        if ($verifierClass) {
-            /** @var ExternalWebhookVerifierInterface $verifier */
-            $verifier = app($verifierClass);
-            if (! $verifier->verify($request)) {
-                return ['status' => 'invalid_signature', 'record_id' => null];
-            }
+        if (! $verifierClass || ! class_exists($verifierClass)) {
+            Log::warning("Fulfillment Webhook rejected: no verifier configured for provider [{$provider}].");
+
+            return ['status' => 'invalid_signature', 'record_id' => null];
+        }
+
+        /** @var ExternalWebhookVerifierInterface $verifier */
+        $verifier = app($verifierClass);
+        if (! $verifier->verify($request)) {
+            return ['status' => 'invalid_signature', 'record_id' => null];
         }
 
         // 2. Perform Deduplication check

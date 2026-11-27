@@ -106,6 +106,36 @@ return [
         'route' => 'admin.sales.transactions.view',
         'sort' => 1,
     ], [
+        'key' => 'sales.quotations',
+        'name' => 'admin::app.components.layouts.sidebar.quotations',
+        'route' => 'admin.sales.quotations.index',
+        'sort' => 6,
+    ], [
+        'key' => 'sales.quotations.create',
+        'name' => 'admin::app.acl.create',
+        'route' => 'admin.sales.quotations.create',
+        'sort' => 1,
+    ], [
+        'key' => 'sales.quotations.view',
+        'name' => 'admin::app.acl.view',
+        'route' => 'admin.sales.quotations.view',
+        'sort' => 2,
+    ], [
+        'key' => 'sales.quotations.edit',
+        'name' => 'admin::app.acl.edit',
+        'route' => 'admin.sales.quotations.edit',
+        'sort' => 3,
+    ], [
+        'key' => 'sales.quotations.print',
+        'name' => 'admin::app.acl.print',
+        'route' => 'admin.sales.quotations.print',
+        'sort' => 4,
+    ], [
+        'key' => 'sales.quotations.delete',
+        'name' => 'admin::app.acl.delete',
+        'route' => 'admin.sales.quotations.delete',
+        'sort' => 5,
+    ], [
         'key' => 'sales.rma',
         'name' => 'admin::app.acl.rma.title',
         'route' => 'admin.sales.rma.requests.index',

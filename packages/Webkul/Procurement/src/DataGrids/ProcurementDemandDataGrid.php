@@ -2,6 +2,7 @@
 
 namespace Webkul\Procurement\DataGrids;
 
+use App\Models\AliExpressProductImport;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Webkul\DataGrid\DataGrid;
@@ -155,10 +156,7 @@ class ProcurementDemandDataGrid extends DataGrid
                     $attributesHtml = '<div class="flex flex-wrap gap-1 mt-1.5">'.implode('', $attrBadges).'</div>';
                 }
 
-                $isChoice = (
-                    stripos($row->shipping_company ?? '', 'selection') !== false ||
-                    stripos($row->shipping_company ?? '', 'choice') !== false
-                );
+                $isChoice = AliExpressProductImport::isChoiceCompanyOrCode($row->shipping_company);
 
                 $choiceBadge = $isChoice
                     ? '<span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shadow-sm shrink-0" title="منتج Choice - شحن مجاني">Choice</span>'
@@ -286,10 +284,7 @@ class ProcurementDemandDataGrid extends DataGrid
             'filterable' => false,
             'closure' => function ($row) {
                 $baseCost = (float) ($row->raw_system_cost ?? $row->aliexpress_cost ?? 0);
-                $isChoice = (
-                    stripos($row->shipping_company ?? '', 'selection') !== false ||
-                    stripos($row->shipping_company ?? '', 'choice') !== false
-                );
+                $isChoice = AliExpressProductImport::isChoiceCompanyOrCode($row->shipping_company);
                 $shippingFee = ($isChoice || $row->shipping_cost === null) ? 0.0 : (float) $row->shipping_cost;
                 $totalLandedCost = $baseCost + $shippingFee;
 
