@@ -2018,9 +2018,6 @@ class AliExpressProductImporter
     protected function applyVariantSkuIdsAndProjections(Product $product, ResolvedAxes $resolved, NormalizedProduct $dto): void
     {
         $attributeId = (int) (Attribute::where('code', 'aliexpress_sku_id')->value('id') ?? 0);
-        if ($attributeId === 0) {
-            return;
-        }
 
         $product = Product::with(['variants.attribute_values'])->findOrFail($product->id);
 
@@ -2039,25 +2036,27 @@ class AliExpressProductImporter
             $matchedSku = $sig !== null ? ($skusBySignature[$sig] ?? null) : null;
 
             if ($matchedSku !== null) {
-                $uniqueId = implode('|', array_filter([
-                    null,
-                    null,
-                    (int) $variant->id,
-                    $attributeId,
-                ]));
+                if ($attributeId > 0) {
+                    $uniqueId = implode('|', array_filter([
+                        null,
+                        null,
+                        (int) $variant->id,
+                        $attributeId,
+                    ]));
 
-                ProductAttributeValue::updateOrCreate(
-                    [
-                        'product_id' => (int) $variant->id,
-                        'attribute_id' => $attributeId,
-                        'channel' => null,
-                        'locale' => null,
-                    ],
-                    [
-                        'text_value' => $matchedSku->skuId,
-                        'unique_id' => $uniqueId,
-                    ]
-                );
+                    ProductAttributeValue::updateOrCreate(
+                        [
+                            'product_id' => (int) $variant->id,
+                            'attribute_id' => $attributeId,
+                            'channel' => null,
+                            'locale' => null,
+                        ],
+                        [
+                            'text_value' => $matchedSku->skuId,
+                            'unique_id' => $uniqueId,
+                        ]
+                    );
+                }
 
                 ExternalVariantProjection::updateOrCreate(
                     [
@@ -2083,31 +2082,30 @@ class AliExpressProductImporter
     protected function applySimpleSkuIdAndProjection(Product $product, NormalizedProduct $dto): void
     {
         $attributeId = (int) (Attribute::where('code', 'aliexpress_sku_id')->value('id') ?? 0);
-        if ($attributeId === 0) {
-            return;
-        }
 
         $aeVariant = $dto->variants[0];
 
-        $uniqueId = implode('|', array_filter([
-            null,
-            null,
-            (int) $product->id,
-            $attributeId,
-        ]));
+        if ($attributeId > 0) {
+            $uniqueId = implode('|', array_filter([
+                null,
+                null,
+                (int) $product->id,
+                $attributeId,
+            ]));
 
-        ProductAttributeValue::updateOrCreate(
-            [
-                'product_id' => (int) $product->id,
-                'attribute_id' => $attributeId,
-                'channel' => null,
-                'locale' => null,
-            ],
-            [
-                'text_value' => $aeVariant->skuId,
-                'unique_id' => $uniqueId,
-            ]
-        );
+            ProductAttributeValue::updateOrCreate(
+                [
+                    'product_id' => (int) $product->id,
+                    'attribute_id' => $attributeId,
+                    'channel' => null,
+                    'locale' => null,
+                ],
+                [
+                    'text_value' => $aeVariant->skuId,
+                    'unique_id' => $uniqueId,
+                ]
+            );
+        }
 
         ExternalVariantProjection::updateOrCreate(
             [

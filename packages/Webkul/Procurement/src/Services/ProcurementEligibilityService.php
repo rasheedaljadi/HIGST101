@@ -123,11 +123,19 @@ class ProcurementEligibilityService
 
             // Fallback: Resolve directly from import payload snapshot variants if projection is missing
             if (empty($externalSkuId) && ! empty($payload['variants'])) {
+                $normalizeAttr = static function (string $text): string {
+                    $text = preg_replace('/[\x{00A0}\x{200B}\s]+/u', ' ', $text);
+                    $text = preg_replace('/[+\-\/_:,\(\)\[\]]/u', ' ', $text);
+                    $text = preg_replace('/\s+/', ' ', trim($text));
+
+                    return mb_strtolower($text, 'UTF-8');
+                };
+
                 $itemAttributes = [];
                 if (! empty($item->additional['attributes']) && is_array($item->additional['attributes'])) {
                     foreach ($item->additional['attributes'] as $attr) {
                         if (! empty($attr['option_label'])) {
-                            $itemAttributes[] = (string) $attr['option_label'];
+                            $itemAttributes[] = $normalizeAttr((string) $attr['option_label']);
                         }
                     }
                 }
@@ -138,19 +146,49 @@ class ProcurementEligibilityService
                         ->join('attribute_option_translations', 'attribute_options.id', '=', 'attribute_option_translations.attribute_option_id')
                         ->where('product_attribute_values.product_id', $effectiveVariantId)
                         ->pluck('attribute_option_translations.label')
-                        ->toArray();
+                        ->map(fn ($l) => $normalizeAttr((string) $l))
+                        ->unique()
+                        ->values()
+                        ->all();
                 }
 
-                foreach ($payload['variants'] as $idx => $v) {
-                    $vSkuId = (string) ($v['sku_id'] ?? '');
-                    if (! empty($vSkuId)) {
-                        $opts = array_values($v['options_by_axis'] ?? []);
-                        foreach ($opts as $opt) {
-                            if (in_array((string) $opt, $itemAttributes, true)) {
-                                $externalSkuId = $vSkuId;
-                                break 2;
+                $itemAttributes = array_values(array_unique(array_filter($itemAttributes)));
+
+                if (! empty($itemAttributes)) {
+                    $bestMatchSkuId = null;
+                    $bestMatchScore = 0;
+
+                    foreach ($payload['variants'] as $v) {
+                        $vSkuId = (string) ($v['sku_id'] ?? $v['skuId'] ?? '');
+                        if ($vSkuId === '') {
+                            continue;
+                        }
+
+                        $opts = array_map(
+                            fn ($opt) => $normalizeAttr((string) $opt),
+                            array_values($v['options_by_axis'] ?? [])
+                        );
+
+                        $matchedCount = 0;
+                        foreach ($itemAttributes as $needle) {
+                            if (in_array($needle, $opts, true)) {
+                                $matchedCount++;
                             }
                         }
+
+                        if ($matchedCount === count($itemAttributes)) {
+                            $externalSkuId = $vSkuId;
+                            break;
+                        }
+
+                        if ($matchedCount > $bestMatchScore) {
+                            $bestMatchScore = $matchedCount;
+                            $bestMatchSkuId = $vSkuId;
+                        }
+                    }
+
+                    if (empty($externalSkuId) && $bestMatchSkuId !== null) {
+                        $externalSkuId = $bestMatchSkuId;
                     }
                 }
 

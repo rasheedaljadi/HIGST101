@@ -67,20 +67,26 @@ class AliExpressRebuildProjections extends Command
                 $skuId = (string) ($aeVariant['sku_id'] ?? $aeVariant['skuId'] ?? $aeProductId);
 
                 if (! $dryRun) {
-                    ExternalVariantProjection::updateOrCreate(
-                        [
-                            'variant_product_id' => $productId,
-                        ],
-                        [
-                            'product_id' => $productId,
-                            'provider' => 'aliexpress',
-                            'external_sku_id' => $skuId,
-                            'external_product_id' => $aeProductId,
-                            'external_variant_version' => null,
-                            'projection_version' => 1,
-                            'provider_updated_at' => null,
-                        ]
-                    );
+                    try {
+                        ExternalVariantProjection::updateOrCreate(
+                            [
+                                'variant_product_id' => $productId,
+                            ],
+                            [
+                                'product_id' => $productId,
+                                'provider' => 'aliexpress',
+                                'external_sku_id' => $skuId,
+                                'external_product_id' => $aeProductId,
+                                'external_variant_version' => null,
+                                'projection_version' => 1,
+                                'provider_updated_at' => null,
+                            ]
+                        );
+                    } catch (\Throwable $e) {
+                        $this->warn("  ⚠ Skipped duplicate projection for Simple Product ID {$productId} (SKU {$skuId}): ".$e->getMessage());
+
+                        continue;
+                    }
                 }
 
                 $rebuiltCount++;
@@ -121,12 +127,18 @@ class AliExpressRebuildProjections extends Command
                 }
 
                 $mappedForProduct = 0;
+                $usedSkuIds = [];
                 foreach ($childVariants as $variant) {
                     $localLabels = $variantOptionLabels[$variant->id] ?? [];
                     $matchedAeVariant = null;
 
                     // Match against snapshot variants by option labels
                     foreach ($snapshotVariants as $aeVar) {
+                        $candidateSkuId = (string) ($aeVar['sku_id'] ?? $aeVar['skuId'] ?? '');
+                        if ($candidateSkuId !== '' && in_array($candidateSkuId, $usedSkuIds, true)) {
+                            continue;
+                        }
+
                         $aeOptions = array_map(fn ($opt) => $normalize((string) $opt), array_values($aeVar['options_by_axis'] ?? []));
                         if (! empty($localLabels) && ! empty($aeOptions)) {
                             // Check if all local labels match the AE variant options
@@ -148,21 +160,29 @@ class AliExpressRebuildProjections extends Command
                         $skuId = (string) ($matchedAeVariant['sku_id'] ?? $matchedAeVariant['skuId'] ?? '');
 
                         if ($skuId !== '') {
+                            $usedSkuIds[] = $skuId;
+
                             if (! $dryRun) {
-                                ExternalVariantProjection::updateOrCreate(
-                                    [
-                                        'variant_product_id' => $variant->id,
-                                    ],
-                                    [
-                                        'product_id' => $productId,
-                                        'provider' => 'aliexpress',
-                                        'external_sku_id' => $skuId,
-                                        'external_product_id' => $aeProductId,
-                                        'external_variant_version' => null,
-                                        'projection_version' => 1,
-                                        'provider_updated_at' => null,
-                                    ]
-                                );
+                                try {
+                                    ExternalVariantProjection::updateOrCreate(
+                                        [
+                                            'variant_product_id' => $variant->id,
+                                        ],
+                                        [
+                                            'product_id' => $productId,
+                                            'provider' => 'aliexpress',
+                                            'external_sku_id' => $skuId,
+                                            'external_product_id' => $aeProductId,
+                                            'external_variant_version' => null,
+                                            'projection_version' => 1,
+                                            'provider_updated_at' => null,
+                                        ]
+                                    );
+                                } catch (\Throwable $e) {
+                                    $this->warn("  ⚠ Skipped duplicate projection for Variant ID {$variant->id} (SKU {$skuId}): ".$e->getMessage());
+
+                                    continue;
+                                }
                             }
 
                             $mappedForProduct++;
