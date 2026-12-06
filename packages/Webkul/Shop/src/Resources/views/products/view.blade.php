@@ -212,7 +212,7 @@
     </div>
 
     <!-- Information Section (Collapsible Accordions for Mobile Phones: < md) -->
-    <div class="container mt-6 grid gap-3 !p-0 max-md:px-4 md:hidden">
+    <div class="container mt-6 grid grid-cols-1 gap-3 !p-0 max-md:!px-4 md:hidden overflow-x-hidden [&>*]:min-w-0">
         <!-- Description Accordion -->
         <x-shop::accordion
             class="max-md:border-none"
@@ -225,7 +225,7 @@
             </x-slot>
 
             <x-slot:content class="max-sm:px-0">
-                <div class="mb-5 text-lg text-zinc-500 max-1180:text-sm max-md:mb-1 max-md:px-4">
+                <div class="mb-5 text-lg text-zinc-500 max-1180:text-sm max-md:mb-1 max-md:px-4 overflow-x-auto max-w-full break-words [&_table]:w-full [&_table]:max-w-full [&_img]:max-w-full [&_img]:h-auto">
                     {!! clean_product_description($product->description) !!}
                 </div>
             </x-slot>
@@ -245,7 +245,7 @@
 
                 <x-slot:content class="max-sm:px-0">
                     <div class="container max-1180:px-5">
-                        <div class="grid max-w-max grid-cols-[auto_1fr] gap-4 text-lg text-zinc-500 max-1180:text-sm">
+                        <div class="grid max-w-full grid-cols-[auto_minmax(0,1fr)] gap-4 text-lg text-zinc-500 max-1180:text-sm">
                             @foreach ($customAttributeValues as $customAttributeValue)
                                 @if (! empty($customAttributeValue['value']))
                                     <div class="grid">
@@ -324,7 +324,7 @@
             </x-slot>
 
             <x-slot:content class="max-sm:px-0">
-                <div class="max-md:px-2 [&_.container]:!mt-2 [&_.container]:!p-0">
+                <div class="min-w-0 max-w-full overflow-hidden max-md:px-2 [&_.container]:!mt-2 [&_.container]:!p-0">
                     <x-shop::products.carousel
                         :title="trans('shop::app.products.view.related-product-title')"
                         :src="route('shop.api.products.related.index', ['id' => $product->id])"
@@ -368,13 +368,13 @@
                         v-model="is_buy_now"
                     >
 
-                    <div class="container px-[60px] max-1180:px-0">
+                    <div class="container px-[60px] max-1180:px-0 max-md:overflow-x-hidden">
                         <div class="mt-12 flex gap-9 max-md:flex-wrap max-lg:mt-0 max-sm:gap-y-4">
                             <!-- Gallery Blade Inclusion -->
                             @include('shop::products.view.gallery')
 
                             <!-- Details -->
-                            <div class="relative max-w-[590px] max-md:w-full max-md:max-w-full max-md:px-5 max-sm:px-4">
+                            <div class="relative min-w-0 max-w-[590px] max-md:w-full max-md:max-w-full max-md:px-5 max-sm:px-4">
                                 {!! view_render_event('bagisto.shop.products.name.before', ['product' => $product]) !!}
 
                                 <div class="flex justify-between gap-4 items-start">

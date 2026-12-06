@@ -1,12 +1,12 @@
 <div
-    class="overflow-hidden md:hidden"
+    class="w-full max-w-full overflow-hidden md:hidden"
     v-if="isMediaLoading"
 >
-    <div class="shimmer aspect-[5/4] max-h-screen w-screen bg-zinc-200"></div>
+    <div class="shimmer aspect-[5/4] max-h-screen w-full bg-zinc-200"></div>
 </div>
 
 <div
-    class="scrollbar-hide flex w-screen gap-8 overflow-auto max-sm:gap-5 md:hidden"
+    class="scrollbar-hide flex w-full max-w-full gap-8 overflow-hidden max-sm:gap-5 md:hidden"
     v-else
 >
     <v-product-carousel
@@ -32,7 +32,7 @@
                 ref="sliderContainer"
             >
                 <div
-                    class="grid max-h-screen w-screen content-center bg-white dark:bg-gray-800 overflow-hidden rounded-xl"
+                    class="grid max-h-screen w-full shrink-0 content-center bg-white dark:bg-gray-800 overflow-hidden rounded-xl"
                     v-for="(media, index) in options"
                     ref="slide"
                 >
