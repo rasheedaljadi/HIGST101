@@ -347,6 +347,7 @@ class WalletService
 
             $wallet->decrement('held_balance', $amount);
             $wallet->decrement('total_balance', $amount);
+            $wallet->decrement('cash_balance', $amount);
 
             $this->assertWalletInvariant($wallet);
 

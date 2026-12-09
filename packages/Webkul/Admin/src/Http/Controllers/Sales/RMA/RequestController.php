@@ -362,9 +362,30 @@ class RequestController extends Controller
 
         return match ($statusId) {
             DefaultRMAStatusEnum::RECEIVED_PACKAGE->value => $this->handleReceivedPackage($rma, $data),
+            DefaultRMAStatusEnum::SOLVED->value => $this->hasUnrefundedReturnItem($rma)
+                ? $this->handleReceivedPackage($rma, $data)
+                : $this->finalizeRmaUpdate($rma, $data),
             DefaultRMAStatusEnum::ITEM_CANCELED->value => $this->handleItemCancellation($rma, $data),
             default => $this->finalizeRmaUpdate($rma, $data),
         };
+    }
+
+    /**
+     * Determine whether the RMA has an un-refunded return item eligible for refund.
+     */
+    private function hasUnrefundedReturnItem($rma): bool
+    {
+        $rmaItem = $rma->item;
+        if (! $rmaItem || $rmaItem->resolution !== 'return') {
+            return false;
+        }
+
+        $orderItem = $rmaItem->orderItem;
+        if (! $orderItem || ! $rma->order?->canRefund()) {
+            return false;
+        }
+
+        return (int) $orderItem->qty_to_refund >= (int) $rmaItem->quantity;
     }
 
     /**

@@ -106,11 +106,12 @@ class NotificationController extends Controller
             $category = 'finance';
             $withdrawalId = $notification->entity_id ?? $notification->id;
             $withdrawal = class_exists(WalletWithdrawalRequest::class) && $notification->entity_id
-                ? WalletWithdrawalRequest::with('customer')->find($notification->entity_id)
+                ? WalletWithdrawalRequest::with('wallet.customer')->find($notification->entity_id)
                 : null;
 
             $amountStr = $withdrawal ? core()->formatBasePrice($withdrawal->amount) : '';
-            $customerName = $withdrawal?->customer ? ($withdrawal->customer->first_name.' '.$withdrawal->customer->last_name) : 'العميل';
+            $customer = $withdrawal?->wallet?->customer;
+            $customerName = $customer ? ($customer->first_name.' '.$customer->last_name) : 'العميل';
 
             $displayTitle = 'طلب سحب رصيد #'.$withdrawalId.($amountStr ? ' ('.$amountStr.')' : '');
             $displayMessage = 'العميل: '.$customerName.' | بانتظار التحويل والاعتماد';
