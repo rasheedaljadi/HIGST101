@@ -142,14 +142,18 @@
                 },
 
                 triggerAddToCart(isBuyNow) {
-                    const parentVue = this.$parent;
+                    const ctaContainer = document.querySelector('#primary-pdp-cta-container');
 
-                    if (parentVue && typeof parentVue.addToCart === 'function') {
-                        parentVue.is_buy_now = isBuyNow;
-                        const form = parentVue.$refs.formData;
-                        if (form) {
-                            form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-                        }
+                    if (! ctaContainer) {
+                        return;
+                    }
+
+                    const targetBtn = isBuyNow
+                        ? (ctaContainer.querySelector('button.primary-button') || ctaContainer.querySelectorAll('button[type="submit"]')[1])
+                        : (ctaContainer.querySelector('button.secondary-button') || ctaContainer.querySelectorAll('button[type="submit"]')[0]);
+
+                    if (targetBtn) {
+                        targetBtn.click();
                     }
                 },
             },
