@@ -284,14 +284,14 @@
                             class="px-4 py-2 hover:bg-gray-50 text-gray-700 hover:text-[#001A54] transition-colors"
                             href="{{ route('shop.customers.account.reviews.index') }}"
                         >
-                            @lang('shop::app.components.layouts.header.desktop.bottom.reviews')
+                            @lang('shop::app.layouts.reviews')
                         </a>
 
                         <a
                             class="px-4 py-2 hover:bg-gray-50 text-gray-700 hover:text-[#001A54] transition-colors"
                             href="{{ route('shop.customers.account.addresses.index') }}"
                         >
-                            @lang('shop::app.components.layouts.header.desktop.bottom.address')
+                            @lang('shop::app.layouts.address')
                         </a>
 
                         <p class="w-full border-t border-gray-100 my-1"></p>
