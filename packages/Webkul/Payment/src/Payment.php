@@ -32,13 +32,19 @@ class Payment
             $paymentMethod = app($paymentMethodConfig['class']);
 
             if ($paymentMethod->isAvailable()) {
-                $paymentMethods[] = [
+                $item = [
                     'method' => $paymentMethod->getCode(),
                     'method_title' => $paymentMethod->getTitle(),
                     'description' => $paymentMethod->getDescription(),
                     'sort' => $paymentMethod->getSortOrder(),
                     'image' => $paymentMethod->getImage(),
                 ];
+
+                if (method_exists($paymentMethod, 'getFormattedBalance')) {
+                    $item['formatted_balance'] = $paymentMethod->getFormattedBalance();
+                }
+
+                $paymentMethods[] = $item;
             }
         }
 

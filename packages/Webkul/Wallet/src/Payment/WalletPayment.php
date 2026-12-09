@@ -91,6 +91,24 @@ class WalletPayment extends Payment
     }
 
     /**
+     * Get the authenticated customer's formatted available wallet balance.
+     */
+    public function getFormattedBalance(): ?string
+    {
+        if (! auth()->guard('customer')->check()) {
+            return null;
+        }
+
+        $wallet = app(WalletAccountRepository::class)
+            ->where('customer_id', auth()->guard('customer')->id())
+            ->first();
+
+        $balance = $wallet ? (float) $wallet->available_balance : 0.0;
+
+        return core()->currency($balance);
+    }
+
+    /**
      * Get payment method image.
      */
     public function getImage(): string

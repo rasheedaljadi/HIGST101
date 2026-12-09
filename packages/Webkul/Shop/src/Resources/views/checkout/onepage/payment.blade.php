@@ -93,7 +93,14 @@
                                         </p> 
 
                                         {!! view_render_event('bagisto.shop.checkout.onepage.payment-method.description.after') !!}
-    
+
+                                        <p
+                                            v-if="payment.formatted_balance"
+                                            class="mt-2 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                        >
+                                            <span>{{ app()->getLocale() === 'ar' ? 'الرصيد المتاح:' : 'Available Balance:' }}</span>
+                                            <span dir="ltr">@{{ payment.formatted_balance }}</span>
+                                        </p>
                                     </div>
                                 </label>
 
