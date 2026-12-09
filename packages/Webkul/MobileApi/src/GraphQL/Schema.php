@@ -2081,6 +2081,17 @@ class Schema
                             $cart = Cart::getCart();
                         }
 
+                        $paymentMethod = strtolower(trim((string) ($cart->payment?->method ?? '')));
+                        if (in_array($paymentMethod, ['offline_payments', 'moneytransfer'], true)) {
+                            $hasReceipt = ! empty(session('checkout_receipt_path'))
+                                || ! empty(request('receipt_path'))
+                                || request()->hasFile('receipt');
+
+                            if (! $hasReceipt) {
+                                throw new \InvalidArgumentException('يجب إرفاق صورة إشعار / وصل التحويل المالي لإتمام الطلب.');
+                            }
+                        }
+
                         // Build robust order creation payload
                         $resource = new OrderResource($cart);
                         $data = $resource->toArray(request());

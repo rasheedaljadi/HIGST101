@@ -417,5 +417,24 @@ class OnepageController extends APIController
 
             throw new \Exception($errorMsg);
         }
+
+        if (in_array(strtolower(trim($paymentMethod)), ['offline_payments', 'moneytransfer'], true)) {
+            $hasUploadedReceipt = request()->hasFile('receipt');
+            $hasSessionReceipt = ! empty(session('checkout_receipt_path')) || ! empty(request('receipt_path'));
+
+            if (! $hasUploadedReceipt && ! $hasSessionReceipt) {
+                throw new \Exception('يجب إرفاق صورة إشعار / وصل التحويل المالي لإتمام الطلب.');
+            }
+
+            if ($hasUploadedReceipt) {
+                request()->validate([
+                    'receipt' => ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+                ], [
+                    'receipt.file' => 'يجب أن يكون مرفق التحويل ملفاً صالحاً.',
+                    'receipt.mimes' => 'صيغة مرفق التحويل غير مدعومة (المسموح: jpg, jpeg, png, webp, pdf).',
+                    'receipt.max' => 'حجم مرفق التحويل يجب ألا يتجاوز 5 ميجابايت.',
+                ]);
+            }
+        }
     }
 }

@@ -27,7 +27,7 @@ class SavePaymentSnapshot
 
         $additional = is_array($payment->additional) ? $payment->additional : [];
 
-        $receiptPath = session('checkout_receipt_path');
+        $receiptPath = session('checkout_receipt_path') ?? request('receipt_path');
         if ($receiptPath) {
             session()->forget('checkout_receipt_path');
             $additional['receipt_path'] = $receiptPath;
