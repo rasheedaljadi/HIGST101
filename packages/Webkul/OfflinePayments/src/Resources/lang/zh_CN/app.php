@@ -10,6 +10,9 @@ return [
             'select-account' => 'Select Offline Payment Account',
             'account-details' => 'Payment Instructions',
         ],
+        'orders' => [
+            'payment-instructions-title' => '付款说明',
+        ],
     ],
     'admin' => [
         'menu' => [

@@ -10,6 +10,9 @@ return [
             'select-account' => 'اختر حساب الدفع اليدوي',
             'account-details' => 'تعليمات الدفع والتحويل',
         ],
+        'orders' => [
+            'payment-instructions-title' => 'تعليمات الدفع والتحويل',
+        ],
     ],
     'admin' => [
         'menu' => [
