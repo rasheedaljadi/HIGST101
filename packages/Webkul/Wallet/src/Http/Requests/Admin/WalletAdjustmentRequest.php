@@ -16,6 +16,15 @@ class WalletAdjustmentRequest extends FormRequest
         return function_exists('bouncer') ? bouncer()->hasPermission('wallet.accounts.adjust') : true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (! $this->filled('type') && $this->filled('direction')) {
+            $this->merge([
+                'type' => $this->input('direction'),
+            ]);
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -26,7 +35,7 @@ class WalletAdjustmentRequest extends FormRequest
         return [
             'type' => 'required|in:increase,decrease,credit,debit',
             'amount' => 'required|numeric|min:0.01|max:1000000',
-            'reason' => 'required|string|min:5|max:500',
+            'reason' => 'required|string|min:2|max:500',
             'reference' => 'nullable|string|max:100',
         ];
     }

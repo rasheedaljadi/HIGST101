@@ -63,7 +63,8 @@ class WalletAdjustmentController extends Controller
 
         $wallet = $this->walletAccountRepository->findOrFail($id);
 
-        $direction = in_array($request->type, ['increase', 'credit']) ? 'credit' : 'debit';
+        $type = $request->input('type') ?? $request->input('direction');
+        $direction = in_array($type, ['increase', 'credit'], true) ? 'credit' : 'debit';
         $adminUserId = auth()->guard('admin')->id() ?: 1;
 
         $reason = $request->reason;
@@ -71,15 +72,19 @@ class WalletAdjustmentController extends Controller
             $reason .= ' (Ref: '.$request->reference.')';
         }
 
-        $this->walletService->adjust(
-            wallet: $wallet,
-            amount: (float) $request->amount,
-            direction: $direction,
-            reason: $reason,
-            adminUserId: $adminUserId
-        );
+        try {
+            $this->walletService->adjust(
+                wallet: $wallet,
+                amount: (float) $request->amount,
+                direction: $direction,
+                reason: $reason,
+                adminUserId: $adminUserId
+            );
 
-        session()->flash('success', trans('wallet::app.admin.wallet.accounts.adjusted') ?? 'Wallet balance successfully adjusted.');
+            session()->flash('success', trans('wallet::app.admin.wallet.accounts.adjusted') ?? 'تم تعديل رصيد المحفظة بنجاح.');
+        } catch (\Throwable $e) {
+            session()->flash('error', $e->getMessage());
+        }
 
         return redirect()->route('admin.wallet.accounts.show', $wallet->id);
     }

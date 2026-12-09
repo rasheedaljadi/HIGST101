@@ -260,7 +260,7 @@
                             نوع التعديل *
                         </label>
                         <select
-                            name="direction"
+                            name="type"
                             required
                             class="w-full rounded-xl border border-gray-300 dark:border-gray-700 p-2.5 text-sm dark:bg-gray-800 dark:text-white"
                         >
