@@ -178,8 +178,16 @@ class DeliveryAssignment extends Model implements DeliveryAssignmentContract
                 $q->whereRaw('LOWER(roles.name) LIKE ?', ['%courier%'])
                     ->orWhere('roles.name', 'like', '%مندوب%')
                     ->orWhereRaw('LOWER(roles.name) LIKE ?', ['%delivery%'])
-                    ->orWhere('roles.permissions', 'like', '%"delivery_agent"%')
-                    ->orWhere('roles.permissions', 'like', '%"delivery_agent.%');
+                    ->orWhere('roles.permissions', 'like', '%"delivery\\_agent"%')
+                    ->orWhere('roles.permissions', 'like', '%"delivery\\_agent.%');
+            })
+            ->where(function ($q) {
+                $q->whereNull('roles.permissions')
+                    ->orWhere(function ($sub) {
+                        $sub->where('roles.permissions', 'not like', '%"dashboard"%')
+                            ->where('roles.permissions', 'not like', '%"settings"%')
+                            ->where('roles.permissions', 'not like', '%"delivery\\_management"%');
+                    });
             });
     }
 
