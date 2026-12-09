@@ -3,8 +3,8 @@
         ? \Webkul\DeliveryManagement\Models\DeliveryAssignment::with(['deliveryBoy', 'deliveryPoint'])->where('order_id', $order->id)->first()
         : null;
 
-    $activeCouriers = class_exists(\Webkul\User\Models\Admin::class)
-        ? \Webkul\User\Models\Admin::where('status', 1)->get()
+    $activeCouriers = class_exists(\Webkul\DeliveryManagement\Models\DeliveryAssignment::class)
+        ? \Webkul\DeliveryManagement\Models\DeliveryAssignment::activeCouriers()
         : collect();
 
     $activePoints = class_exists(\Webkul\DeliveryManagement\Models\DeliveryPoint::class)

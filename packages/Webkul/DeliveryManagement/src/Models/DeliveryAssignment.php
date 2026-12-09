@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Webkul\DeliveryManagement\Contracts\DeliveryAssignment as DeliveryAssignmentContract;
 use Webkul\Sales\Models\OrderProxy;
 use Webkul\Sales\Models\ShipmentProxy;
+use Webkul\User\Models\Admin;
 use Webkul\User\Models\AdminProxy;
 
 class DeliveryAssignment extends Model implements DeliveryAssignmentContract
@@ -164,6 +165,36 @@ class DeliveryAssignment extends Model implements DeliveryAssignmentContract
     public function attemptLogs(): HasMany
     {
         return $this->hasMany(DeliveryAttemptLogProxy::modelClass(), 'delivery_assignment_id');
+    }
+
+    /**
+     * Restrict a roles-joined query to delivery courier / agent roles only
+     * (never Super Admins or general administrative roles).
+     */
+    public static function applyCourierRoleFilter($query): void
+    {
+        $query->where('roles.permission_type', '!=', 'all')
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(roles.name) LIKE ?', ['%courier%'])
+                    ->orWhere('roles.name', 'like', '%مندوب%')
+                    ->orWhereRaw('LOWER(roles.name) LIKE ?', ['%delivery%'])
+                    ->orWhere('roles.permissions', 'like', '%"delivery_agent"%')
+                    ->orWhere('roles.permissions', 'like', '%"delivery_agent.%');
+            });
+    }
+
+    /**
+     * Fetch active delivery couriers/agents only.
+     */
+    public static function activeCouriers()
+    {
+        return Admin::query()
+            ->join('roles', 'admins.role_id', '=', 'roles.id')
+            ->where('admins.status', 1)
+            ->tap(fn ($q) => static::applyCourierRoleFilter($q))
+            ->select('admins.*')
+            ->orderBy('admins.name')
+            ->get();
     }
 
     /**

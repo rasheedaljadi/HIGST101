@@ -11,7 +11,6 @@ use Webkul\DeliveryManagement\Models\DeliveryAssignment;
 use Webkul\DeliveryManagement\Models\DeliveryPoint;
 use Webkul\DeliveryManagement\Services\DeliveryLifecycleService;
 use Webkul\DeliveryManagement\Services\HandoffExecutionService;
-use Webkul\User\Models\Admin;
 
 class AdminDeliveryController extends Controller
 {
@@ -53,7 +52,7 @@ class AdminDeliveryController extends Controller
         }
 
         $user = Auth::guard('admin')->user();
-        $couriers = Admin::where('status', 1)->get();
+        $couriers = DeliveryAssignment::activeCouriers();
         $deliveryPoints = DeliveryPoint::where('is_active', true)->get();
 
         return view('delivery::admin.index', [

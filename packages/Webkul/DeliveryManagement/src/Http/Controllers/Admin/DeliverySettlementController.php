@@ -10,10 +10,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Webkul\DeliveryManagement\DataGrids\DeliveryCashCollectionDataGrid;
 use Webkul\DeliveryManagement\DataGrids\DeliverySettlementDataGrid;
+use Webkul\DeliveryManagement\Models\DeliveryAssignment;
 use Webkul\DeliveryManagement\Models\DeliveryAuditLog;
 use Webkul\DeliveryManagement\Models\DeliveryCashCollection;
 use Webkul\DeliveryManagement\Models\DeliverySettlement;
-use Webkul\User\Models\Admin;
 
 class DeliverySettlementController extends Controller
 {
@@ -27,7 +27,7 @@ class DeliverySettlementController extends Controller
             return datagrid(DeliverySettlementDataGrid::class)->process();
         }
 
-        $couriers = Admin::where('status', 1)->get();
+        $couriers = DeliveryAssignment::activeCouriers();
 
         $baseCurrency = core()->getBaseCurrencyCode() ?: 'USD';
 

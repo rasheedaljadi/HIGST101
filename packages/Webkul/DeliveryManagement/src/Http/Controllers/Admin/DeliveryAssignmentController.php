@@ -13,7 +13,6 @@ use Webkul\DeliveryManagement\Models\DeliveryAuditLog;
 use Webkul\DeliveryManagement\Models\DeliveryPoint;
 use Webkul\DeliveryManagement\Services\DeliveryLifecycleService;
 use Webkul\DeliveryManagement\Services\HandoffExecutionService;
-use Webkul\User\Models\Admin;
 
 class DeliveryAssignmentController extends Controller
 {
@@ -28,7 +27,7 @@ class DeliveryAssignmentController extends Controller
             return datagrid(DeliveryAssignmentDataGrid::class)->process();
         }
 
-        $couriers = Admin::where('status', 1)->get();
+        $couriers = DeliveryAssignment::activeCouriers();
         $deliveryPoints = DeliveryPoint::where('is_active', true)->get();
 
         $statusCounts = [
@@ -59,7 +58,7 @@ class DeliveryAssignmentController extends Controller
             'cashCollections',
         ])->findOrFail($id);
 
-        $couriers = Admin::where('status', 1)->get();
+        $couriers = DeliveryAssignment::activeCouriers();
         $deliveryPoints = DeliveryPoint::where('is_active', true)->get();
 
         // Fetch audit logs for this assignment

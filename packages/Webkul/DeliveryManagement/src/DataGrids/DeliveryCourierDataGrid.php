@@ -5,6 +5,7 @@ namespace Webkul\DeliveryManagement\DataGrids;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Webkul\DataGrid\DataGrid;
+use Webkul\DeliveryManagement\Models\DeliveryAssignment;
 
 class DeliveryCourierDataGrid extends DataGrid
 {
@@ -14,11 +15,7 @@ class DeliveryCourierDataGrid extends DataGrid
     {
         $queryBuilder = DB::table('admins')
             ->leftJoin('roles', 'admins.role_id', '=', 'roles.id')
-            ->where(function ($q) {
-                $q->where('roles.name', 'like', '%courier%')
-                    ->orWhere('roles.name', 'like', '%مندوب%')
-                    ->orWhere('roles.permission_type', 'custom');
-            })
+            ->tap(fn ($q) => DeliveryAssignment::applyCourierRoleFilter($q))
             ->select(
                 'admins.id',
                 'admins.name',
