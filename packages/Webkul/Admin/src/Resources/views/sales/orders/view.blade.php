@@ -320,6 +320,13 @@
                                                 $itemEligibility = app(\Webkul\Admin\Services\OrderItemModificationService::class)->checkEligibility($order, $item);
                                                 $itemNetTotal = (float) $item->base_total + (float) $item->base_tax_amount - (float) $item->base_discount_amount;
                                                 $refundsToWallet = in_array(strtolower((string) ($order->payment?->method ?? '')), ['offline_payments', 'moneytransfer', 'wallet', 'hayest_wallet'], true);
+                                                $itemModPayload = [
+                                                    'orderId' => $order->id,
+                                                    'itemId' => $item->id,
+                                                    'itemName' => $item->name,
+                                                    'formattedTotal' => core()->formatBasePrice($itemNetTotal),
+                                                    'refundsToWallet' => $refundsToWallet,
+                                                ];
                                             @endphp
 
                                             <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
@@ -327,13 +334,7 @@
                                                     <button
                                                         type="button"
                                                         class="rounded border border-blue-600 px-2.5 py-1 text-xs font-semibold text-blue-600 transition-colors hover:bg-blue-600 hover:text-white"
-                                                        onclick='window.dispatchEvent(new CustomEvent("open-replace-item-modal", { detail: @json([
-                                                            "orderId" => $order->id,
-                                                            "itemId" => $item->id,
-                                                            "itemName" => $item->name,
-                                                            "formattedTotal" => core()->formatBasePrice($itemNetTotal),
-                                                            "refundsToWallet" => $refundsToWallet,
-                                                        ]) }))'
+                                                        onclick='window.dispatchEvent(new CustomEvent("open-replace-item-modal", { detail: @json($itemModPayload) }))'
                                                     >
                                                         تغيير المنتج
                                                     </button>
@@ -341,13 +342,7 @@
                                                     <button
                                                         type="button"
                                                         class="rounded border border-red-600 px-2.5 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-600 hover:text-white"
-                                                        onclick='window.dispatchEvent(new CustomEvent("open-cancel-item-modal", { detail: @json([
-                                                            "orderId" => $order->id,
-                                                            "itemId" => $item->id,
-                                                            "itemName" => $item->name,
-                                                            "formattedTotal" => core()->formatBasePrice($itemNetTotal),
-                                                            "refundsToWallet" => $refundsToWallet,
-                                                        ]) }))'
+                                                        onclick='window.dispatchEvent(new CustomEvent("open-cancel-item-modal", { detail: @json($itemModPayload) }))'
                                                     >
                                                         إلغاء المنتج
                                                     </button>
