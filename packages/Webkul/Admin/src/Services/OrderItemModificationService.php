@@ -201,9 +201,9 @@ class OrderItemModificationService
         $sameProductVariants = [];
         if ($parentProduct && $parentProduct->type === 'configurable') {
             $variants = $parentProduct->variants()
-                ->where('status', 1)
                 ->where('id', '!=', $orderedProduct?->id)
-                ->get();
+                ->get()
+                ->filter(fn ($v) => (bool) $v->status);
 
             foreach ($variants as $variant) {
                 $sameProductVariants[] = $this->formatProductOption($variant, $activeQty, $maxPaidBaseTotal);
@@ -214,20 +214,25 @@ class OrderItemModificationService
         if ($parentProduct) {
             $categoryIds = $parentProduct->categories()->pluck('categories.id')->all();
             if (! empty($categoryIds)) {
+                $locale = app()->getLocale();
                 $query = Product::query()
-                    ->where('status', 1)
-                    ->where('visible_individually', 1)
                     ->where('id', '!=', $parentProduct->id)
                     ->whereHas('categories', function ($q) use ($categoryIds) {
                         $q->whereIn('categories.id', $categoryIds);
+                    })
+                    ->whereHas('product_flats', function ($q) use ($locale) {
+                        $q->where('status', 1)
+                            ->where('visible_individually', 1)
+                            ->where('locale', $locale);
                     });
 
                 if (! empty(trim((string) $search))) {
                     $term = '%'.trim((string) $search).'%';
-                    $query->where(function ($q) use ($term) {
+                    $query->where(function ($q) use ($term, $locale) {
                         $q->where('sku', 'like', $term)
-                            ->orWhereHas('attribute_values', function ($aq) use ($term) {
-                                $aq->where('text_value', 'like', $term);
+                            ->orWhereHas('product_flats', function ($fq) use ($term, $locale) {
+                                $fq->where('locale', $locale)
+                                    ->where('name', 'like', $term);
                             });
                     });
                 }
@@ -236,7 +241,7 @@ class OrderItemModificationService
 
                 foreach ($products as $prod) {
                     if ($prod->type === 'configurable') {
-                        $activeVariants = $prod->variants()->where('status', 1)->get();
+                        $activeVariants = $prod->variants()->get()->filter(fn ($v) => (bool) $v->status);
                         if ($activeVariants->isEmpty()) {
                             continue;
                         }
