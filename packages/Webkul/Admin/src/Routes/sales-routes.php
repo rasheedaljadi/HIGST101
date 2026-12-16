@@ -5,6 +5,7 @@ use Webkul\Admin\Http\Controllers\Sales\BookingController;
 use Webkul\Admin\Http\Controllers\Sales\CartController;
 use Webkul\Admin\Http\Controllers\Sales\InvoiceController;
 use Webkul\Admin\Http\Controllers\Sales\OrderController;
+use Webkul\Admin\Http\Controllers\Sales\OrderItemModificationController;
 use Webkul\Admin\Http\Controllers\Sales\QuotationController;
 use Webkul\Admin\Http\Controllers\Sales\RefundController;
 use Webkul\Admin\Http\Controllers\Sales\RMA\CustomFieldController;
@@ -78,6 +79,17 @@ Route::prefix('sales')->group(function () {
         Route::post('comment/{order_id}', 'comment')->name('admin.sales.orders.comment');
 
         Route::get('search', 'search')->name('admin.sales.orders.search');
+    });
+
+    /**
+     * Order item modification routes (cancel / replace).
+     */
+    Route::controller(OrderItemModificationController::class)->prefix('orders/{order_id}/items/{item_id}')->group(function () {
+        Route::get('replacement-options', 'replacementOptions')->name('admin.sales.orders.items.replacement_options');
+
+        Route::post('cancel', 'cancel')->name('admin.sales.orders.items.cancel');
+
+        Route::post('replace', 'replace')->name('admin.sales.orders.items.replace');
     });
 
     /**

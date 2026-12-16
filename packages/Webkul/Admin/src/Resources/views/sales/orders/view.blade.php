@@ -314,6 +314,53 @@
                                                 @lang('admin::app.sales.orders.view.sub-total', ['sub_total' => core()->formatBasePrice($item->base_total)])
                                             </p>
                                         @endif
+
+                                        @if (bouncer()->hasPermission('sales.orders.modify_items') || bouncer()->hasPermission('sales.orders.cancel'))
+                                            @php
+                                                $itemEligibility = app(\Webkul\Admin\Services\OrderItemModificationService::class)->checkEligibility($order, $item);
+                                                $itemNetTotal = (float) $item->base_total + (float) $item->base_tax_amount - (float) $item->base_discount_amount;
+                                                $refundsToWallet = in_array(strtolower((string) ($order->payment?->method ?? '')), ['offline_payments', 'moneytransfer', 'wallet', 'hayest_wallet'], true);
+                                            @endphp
+
+                                            <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
+                                                @if ($itemEligibility['eligible'])
+                                                    <button
+                                                        type="button"
+                                                        class="rounded border border-blue-600 px-2.5 py-1 text-xs font-semibold text-blue-600 transition-colors hover:bg-blue-600 hover:text-white"
+                                                        onclick='window.dispatchEvent(new CustomEvent("open-replace-item-modal", { detail: @json([
+                                                            "orderId" => $order->id,
+                                                            "itemId" => $item->id,
+                                                            "itemName" => $item->name,
+                                                            "formattedTotal" => core()->formatBasePrice($itemNetTotal),
+                                                            "refundsToWallet" => $refundsToWallet,
+                                                        ]) }))'
+                                                    >
+                                                        تغيير المنتج
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        class="rounded border border-red-600 px-2.5 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-600 hover:text-white"
+                                                        onclick='window.dispatchEvent(new CustomEvent("open-cancel-item-modal", { detail: @json([
+                                                            "orderId" => $order->id,
+                                                            "itemId" => $item->id,
+                                                            "itemName" => $item->name,
+                                                            "formattedTotal" => core()->formatBasePrice($itemNetTotal),
+                                                            "refundsToWallet" => $refundsToWallet,
+                                                        ]) }))'
+                                                    >
+                                                        إلغاء المنتج
+                                                    </button>
+                                                @elseif ($item->qty_ordered > $item->qty_canceled + $item->qty_refunded)
+                                                    <span
+                                                        class="rounded bg-gray-100 px-2 py-1 text-[11px] text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                                                        title="{{ $itemEligibility['reason'] }}"
+                                                    >
+                                                        {{ $itemEligibility['reason'] }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -1091,4 +1138,6 @@
             </div>
         </div>
     </div>
+
+    @include('admin::sales.orders.partials.item-modification-modals')
 </x-admin::layouts>

@@ -51,6 +51,11 @@ return [
         'route' => 'admin.sales.orders.cancel',
         'sort' => 3,
     ], [
+        'key' => 'sales.orders.modify_items',
+        'name' => 'تغيير / إلغاء منتجات الطلب',
+        'route' => 'admin.sales.orders.items.replace',
+        'sort' => 4,
+    ], [
         'key' => 'sales.invoices',
         'name' => 'admin::app.acl.invoices',
         'route' => 'admin.sales.invoices.index',
