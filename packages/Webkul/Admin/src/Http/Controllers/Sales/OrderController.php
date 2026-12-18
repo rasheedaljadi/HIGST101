@@ -99,10 +99,22 @@ class OrderController extends Controller
 
         $cart = Cart::getCart();
 
-        if (! in_array($cart->payment->method, ['cashondelivery', 'moneytransfer'])) {
+        if (! in_array($cart->payment->method, ['cashondelivery', 'moneytransfer', 'offline_payments'])) {
             return response()->json([
                 'message' => trans('admin::app.sales.orders.create.payment-not-supported'),
             ], Response::HTTP_BAD_REQUEST);
+        }
+
+        if (in_array($cart->payment->method, ['offline_payments', 'moneytransfer'], true)) {
+            $paymentAdditional = is_array($cart->payment->additional) ? $cart->payment->additional : [];
+            $selectedOfflineId = request('selected_offline_destination_id')
+                ?? request('selected_offline_account_id')
+                ?? ($paymentAdditional['selected_offline_destination_id'] ?? null)
+                ?? ($paymentAdditional['selected_offline_account_id'] ?? null);
+
+            if ($selectedOfflineId) {
+                session(['checkout_selected_offline_account_id' => $selectedOfflineId]);
+            }
         }
 
         $data = (new OrderResource($cart))->jsonSerialize();

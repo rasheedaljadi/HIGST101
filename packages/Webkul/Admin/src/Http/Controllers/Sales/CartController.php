@@ -245,6 +245,10 @@ class CartController extends Controller
             ], Response::HTTP_FORBIDDEN);
         }
 
+        if ($selectedOfflineId = data_get($validatedData['payment'], 'selected_offline_destination_id') ?? data_get($validatedData['payment'], 'selected_offline_account_id')) {
+            session(['checkout_selected_offline_account_id' => $selectedOfflineId]);
+        }
+
         Cart::collectTotals();
 
         $cart = Cart::getCart();
