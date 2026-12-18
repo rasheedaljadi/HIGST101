@@ -89,7 +89,7 @@
 
             <!-- Email -->
             <x-admin::form.control-group>
-                <x-admin::form.control-group.label class="required !mt-0">
+                <x-admin::form.control-group.label class="!mt-0">
                     @lang('admin::app.sales.orders.create.cart.address.email')
                 </x-admin::form.control-group.label>
 
@@ -97,7 +97,7 @@
                     type="email"
                     ::name="controlName + '.email'"
                     ::value="address.email"
-                    rules="required|email"
+                    rules="email"
                     :label="trans('admin::app.sales.orders.create.cart.address.email')"
                     placeholder="email@example.com"
                 />
