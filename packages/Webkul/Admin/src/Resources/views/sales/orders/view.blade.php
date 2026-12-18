@@ -315,7 +315,10 @@
                                             </p>
                                         @endif
 
-                                        @if (bouncer()->hasPermission('sales.orders.modify_items') || bouncer()->hasPermission('sales.orders.cancel'))
+                                        @if (
+                                            ! in_array($order->status, [\Webkul\Sales\Models\Order::STATUS_PENDING, \Webkul\Sales\Models\Order::STATUS_PENDING_PAYMENT], true)
+                                            && (bouncer()->hasPermission('sales.orders.modify_items') || bouncer()->hasPermission('sales.orders.cancel'))
+                                        )
                                             @php
                                                 $itemEligibility = app(\Webkul\Admin\Services\OrderItemModificationService::class)->checkEligibility($order, $item);
                                                 $itemNetTotal = (float) $item->base_total + (float) $item->base_tax_amount - (float) $item->base_discount_amount;

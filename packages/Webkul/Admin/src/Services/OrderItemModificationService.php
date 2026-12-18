@@ -57,6 +57,13 @@ class OrderItemModificationService
             ];
         }
 
+        if (in_array($order->status, [Order::STATUS_PENDING, Order::STATUS_PENDING_PAYMENT], true)) {
+            return [
+                'eligible' => false,
+                'reason' => 'لا يمكن تغيير أو إلغاء المنتج قبل قبول الطلب من الإدارة.',
+            ];
+        }
+
         if (in_array($order->status, [Order::STATUS_COMPLETED, Order::STATUS_CLOSED, Order::STATUS_CANCELED], true)) {
             return [
                 'eligible' => false,
