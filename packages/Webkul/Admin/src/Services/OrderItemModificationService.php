@@ -395,7 +395,7 @@ class OrderItemModificationService
     protected function isDemandExternalOrderCancelledOrFailed(ProcurementDemand $demand): bool
     {
         $allocations = ProcurementDemandAllocation::where('procurement_demand_id', $demand->id)
-            ->with(['supplierPurchaseOrderItem.supplierPurchaseOrder', 'supplierPurchaseOrderItem.externalPlatformOrderItems.externalPlatformOrder'])
+            ->with(['purchaseOrderItem.purchaseOrder', 'purchaseOrderItem.platformOrderItems.platformOrder'])
             ->get();
 
         if ($allocations->isEmpty()) {
@@ -403,16 +403,16 @@ class OrderItemModificationService
         }
 
         foreach ($allocations as $alloc) {
-            $spo = $alloc->supplierPurchaseOrderItem?->supplierPurchaseOrder;
+            $spo = $alloc->purchaseOrderItem?->purchaseOrder;
             $spoCancelledOrFailed = $spo && in_array($spo->state, [
                 SupplierPurchaseOrder::STATE_CANCELLED,
                 SupplierPurchaseOrder::STATE_PAYMENT_FAILED,
                 SupplierPurchaseOrder::STATE_REFUNDED,
             ], true);
 
-            $extItems = $alloc->supplierPurchaseOrderItem?->externalPlatformOrderItems ?? collect();
+            $extItems = $alloc->purchaseOrderItem?->platformOrderItems ?? collect();
             $extAllCancelledOrFailed = $extItems->isNotEmpty() && $extItems->every(function ($extItem) {
-                $ext = $extItem->externalPlatformOrder;
+                $ext = $extItem->platformOrder;
 
                 return $ext && in_array($ext->status, [
                     ExternalPlatformOrder::STATUS_CANCELLED,
