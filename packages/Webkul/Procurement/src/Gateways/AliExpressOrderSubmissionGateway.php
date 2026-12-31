@@ -343,6 +343,9 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
             $serviceNameMap = [
                 "{$productId}|{$skuId}|{$qty}" => $bestOption['service_name'],
             ];
+            $productQtyServiceCache = [
+                "{$productId}|{$qty}" => $bestOption['service_name'],
+            ];
 
             // Resolve per-item shipping service for additional items in multi-item drafts
             if (count($items) > 1) {
@@ -355,17 +358,25 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                     $eSkuId = (string) ($extraItem['supplier_sku_id'] ?? '');
                     $eQty = (int) ($extraItem['qty'] ?? 1);
                     $eKey = "{$eProdId}|{$eSkuId}|{$eQty}";
+                    $eProductQtyKey = "{$eProdId}|{$eQty}";
 
                     if (isset($serviceNameMap[$eKey])) {
                         continue;
                     }
 
+                    // Reuse verified carrier for same product+qty to avoid AliExpress 508 per-product rate limit
+                    if (isset($productQtyServiceCache[$eProductQtyKey])) {
+                        $serviceNameMap[$eKey] = $productQtyServiceCache[$eProductQtyKey];
+
+                        continue;
+                    }
+
                     try {
                         // Gentle pacing to avoid AliExpress 508 DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT
-                        usleep(600000);
+                        usleep(1200000);
 
                         $eFreightSkuId = $skuIdMap[$eSkuId] ?? $eSkuId;
-                        $eRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, [
+                        $eReqPayload = [
                             'queryDeliveryReq' => [
                                 'productId' => $eProdId,
                                 'shipToCountry' => $country,
@@ -375,7 +386,19 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                                 'locale' => 'en_US',
                                 'selectedSkuId' => $eFreightSkuId,
                             ],
-                        ]);
+                        ];
+                        $eRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, $eReqPayload);
+
+                        // One automatic retry after 2.5s if AliExpress returns per-product 508 rate limit
+                        if ($eRes['ok']) {
+                            $tmpBody = $eRes['body']['aliexpress_ds_freight_query_response'] ?? $eRes['body'] ?? [];
+                            $tmpCode = (int) data_get($tmpBody, 'result.code', 200);
+                            $tmpMsg = (string) data_get($tmpBody, 'result.msg', '');
+                            if ($tmpCode === 508 || str_contains($tmpMsg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
+                                sleep(3);
+                                $eRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, $eReqPayload);
+                            }
+                        }
 
                         if ($eRes['ok']) {
                             $eBody = $eRes['body']['aliexpress_ds_freight_query_response'] ?? $eRes['body'] ?? [];
@@ -427,6 +450,7 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                                 $eBest = $this->pickBestShippingOption($eOpts, $draft->currencyCode ?: 'USD');
                                 if ($eBest['is_valid'] && ! empty($eBest['service_name'])) {
                                     $serviceNameMap[$eKey] = $eBest['service_name'];
+                                    $productQtyServiceCache[$eProductQtyKey] = $eBest['service_name'];
                                 }
                             }
                         }
