@@ -338,6 +338,65 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                 );
             }
 
+            $serviceNameMap = [
+                "{$productId}|{$skuId}|{$qty}" => $bestOption['service_name'],
+            ];
+
+            // Resolve per-item shipping service for additional items in multi-item drafts
+            if (count($items) > 1) {
+                foreach ($items as $idx => $extraItem) {
+                    if ($idx === 0) {
+                        continue;
+                    }
+
+                    $eProdId = (string) ($extraItem['supplier_product_id'] ?? '');
+                    $eSkuId = (string) ($extraItem['supplier_sku_id'] ?? '');
+                    $eQty = (int) ($extraItem['qty'] ?? 1);
+                    $eKey = "{$eProdId}|{$eSkuId}|{$eQty}";
+
+                    if (isset($serviceNameMap[$eKey])) {
+                        continue;
+                    }
+
+                    if (! empty($extraItem['logistics_service_name'])) {
+                        $serviceNameMap[$eKey] = (string) $extraItem['logistics_service_name'];
+
+                        continue;
+                    }
+
+                    try {
+                        $eFreightSkuId = $skuIdMap[$eSkuId] ?? $eSkuId;
+                        $eRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, [
+                            'queryDeliveryReq' => [
+                                'productId' => $eProdId,
+                                'shipToCountry' => $country,
+                                'quantity' => $eQty > 0 ? $eQty : 1,
+                                'currency' => $draft->currencyCode ?: 'USD',
+                                'language' => 'en_US',
+                                'locale' => 'en_US',
+                                'selectedSkuId' => $eFreightSkuId,
+                            ],
+                        ]);
+
+                        if ($eRes['ok']) {
+                            $eBody = $eRes['body']['aliexpress_ds_freight_query_response'] ?? $eRes['body'] ?? [];
+                            $eOpts = data_get($eBody, 'result.delivery_options.delivery_option_d_t_o', []);
+                            if (isset($eOpts['code']) || isset($eOpts['shipping_fee_cent']) || isset($eOpts['service_name'])) {
+                                $eOpts = [$eOpts];
+                            }
+                            if (is_array($eOpts) && ! empty($eOpts)) {
+                                $eBest = $this->pickBestShippingOption($eOpts, $draft->currencyCode ?: 'USD');
+                                if ($eBest['is_valid'] && ! empty($eBest['service_name'])) {
+                                    $serviceNameMap[$eKey] = $eBest['service_name'];
+                                }
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        // Leave unset to fall back to primary service name
+                    }
+                }
+            }
+
             return new AliExpressOrderPreflight(
                 isSuccess: true,
                 isDeliverableToDestination: true,
@@ -357,6 +416,7 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                     'selected_option' => $bestOption,
                     'sku_attrs' => $skuAttrMap,
                     'resolved_sku_ids' => $skuIdMap,
+                    'service_names' => $serviceNameMap,
                 ]
             );
         } catch (\Throwable $e) {
@@ -429,6 +489,7 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
         // 5. Build product items using ONLY verified Preflight outputs
         $skuAttrMap = $preflight->rawDetails['sku_attrs'] ?? [];
         $skuIdMap = $preflight->rawDetails['resolved_sku_ids'] ?? [];
+        $serviceNameMap = $preflight->rawDetails['service_names'] ?? [];
         $productItems = [];
         foreach ($draft->items as $item) {
             $prodId = (string) ($item['supplier_product_id'] ?? '');
@@ -436,11 +497,13 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
             $skuId = $skuIdMap[$origSkuId] ?? $origSkuId;
             $qty = (int) ($item['qty'] ?? 1);
             $skuAttr = $skuAttrMap[$origSkuId] ?? $skuAttrMap[$skuId] ?? $preflight->resolvedSkuAttr;
+            $itemServiceKey = "{$prodId}|{$origSkuId}|{$qty}";
+            $itemServiceName = $serviceNameMap[$itemServiceKey] ?? $item['logistics_service_name'] ?? $preflight->shippingServiceName;
 
             $itemPayload = [
                 'product_count' => $qty > 0 ? (int) $qty : 1,
                 'product_id' => is_numeric($prodId) ? (int) $prodId : $prodId,
-                'logistics_service_name' => $preflight->shippingServiceName,
+                'logistics_service_name' => (string) $itemServiceName,
             ];
             if (! empty($skuAttr)) {
                 $itemPayload['sku_attr'] = (string) $skuAttr;

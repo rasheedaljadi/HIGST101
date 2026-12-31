@@ -2,16 +2,16 @@
 
 namespace Webkul\Fulfillment\Listeners;
 
+use Illuminate\Support\Facades\Log;
 use Webkul\Fulfillment\Events\OrderAccepted;
-use Webkul\Fulfillment\Services\Application\OrderLifecycleCoordinator;
 
 class InitiateFulfillmentListener
 {
     /**
-     * Handle the event.
+     * Legacy v1 fulfillment saga is isolated in favor of Procurement V2.
      */
     public function handle(OrderAccepted $event): void
     {
-        app(OrderLifecycleCoordinator::class)->triggerFulfillmentSaga($event->orderId, $event->correlationId);
+        Log::info('[Fulfillment V1 Isolated] Skipped legacy triggerFulfillmentSaga for Order #'.$event->orderId.' (handled by Procurement V2).');
     }
 }

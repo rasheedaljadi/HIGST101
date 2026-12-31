@@ -44,6 +44,18 @@ class AliExpressFulfillmentProvider implements FulfillmentProviderInterface
      */
     public function createSupplierOrder(SupplierOrderRequest $request): SupplierOrderResult
     {
+        if (! config('fulfillment.legacy_v1_enabled', false)) {
+            Log::warning('[Fulfillment V1 Isolated] Blocked legacy AliExpress v1 createSupplierOrder call.', [
+                'internal_reference' => $request->internalReference,
+            ]);
+
+            return SupplierOrderResult::failure(
+                isRetryable: false,
+                code: 'LEGACY_V1_DISABLED',
+                message: 'المسار القديم لإنشاء أوامر الشراء (v1) معطل ومعزول لصالح وحدة إدارة الشراء الحديثة (Procurement V2).'
+            );
+        }
+
         $token = $request->providerAccountId
             ? $this->oauthService->getTokenById($request->providerAccountId)
             : $this->oauthService->latestToken();

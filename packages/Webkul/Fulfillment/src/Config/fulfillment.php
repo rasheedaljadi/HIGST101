@@ -23,6 +23,8 @@ return [
 
     'default_provider' => env('FULFILLMENT_DEFAULT_PROVIDER', 'aliexpress'),
 
+    'legacy_v1_enabled' => (bool) env('FULFILLMENT_LEGACY_V1_ENABLED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Registered Fulfillment Providers
