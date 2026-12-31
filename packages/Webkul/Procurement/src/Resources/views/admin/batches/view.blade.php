@@ -39,7 +39,7 @@
                 @endif
 
                 @if (in_array($batch->state, ['ready_for_review', 'approved', 'exception']) && bouncer()->hasPermission('dropshipping.procurement_v2.batch_approve'))
-                    <form action="{{ route('admin.procurement.batches.reject', $batch->id) }}" method="POST" class="inline" onsubmit="return confirm('هل أنت متأكد من إلغاء الدفعة وإعادة كافة الطلبات إلى مرحلة احتياجات الشراء والتجميع؟')">
+                    <form action="{{ route('admin.procurement.batches.reject', $batch->id) }}" method="POST" class="inline" data-confirm-title="إلغاء الدفعة وإعادتها للتجميع" data-confirm-message="هل أنت متأكد من إلغاء الدفعة وإعادة كافة الطلبات إلى مرحلة احتياجات الشراء والتجميع؟" data-confirm-btn="تأكيد الإلغاء والإعادة" onsubmit="return openProcConfirmModal(event, this);">
                         @csrf
                         <input type="hidden" name="reason" value="إلغاء وإعادة لمرحلة التجميع بواسطة المشرف">
                         <button type="submit" class="secondary-button text-rose-600 border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1.5 font-semibold">
@@ -182,7 +182,7 @@
                                 @endif
 
                                 @if (! $hasLiveAliExpressOrder && in_array($batch->state, ['ready_for_review', 'approved', 'partially_submitted', 'exception']) && bouncer()->hasPermission('dropshipping.procurement_v2.batch_approve'))
-                                    <form action="{{ route('admin.procurement.batches.remove_supplier_order', ['batch' => $batch->id, 'spo' => $spo->id]) }}" method="POST" class="inline" onsubmit="return confirm('هل أنت متأكد من إزالة أمر هذا المورد وإعادة طلباته إلى مرحلة التجميع (احتياجات الشراء)؟')">
+                                    <form action="{{ route('admin.procurement.batches.remove_supplier_order', ['batch' => $batch->id, 'spo' => $spo->id]) }}" method="POST" class="inline" data-confirm-title="إزالة أمر المورد" data-confirm-message="هل أنت متأكد من إزالة أمر هذا المورد وإعادة طلباته إلى مرحلة التجميع (احتياجات الشراء)؟" data-confirm-btn="نعم، إزالة الأمر" onsubmit="return openProcConfirmModal(event, this);">
                                         @csrf
                                         <button type="submit" class="text-xs text-rose-700 dark:text-rose-300 hover:text-rose-900 dark:hover:text-rose-100 font-semibold border border-rose-300 dark:border-rose-800 bg-rose-50/70 hover:bg-rose-100 dark:bg-rose-950/40 px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 shadow-sm" title="إزالة هذا المورد وفك ارتباط منتجاته وإعادتها فوراً إلى شاشة احتياجات الشراء">
                                             <span>↩️</span>
@@ -317,7 +317,7 @@
                                             @if (! $hasLiveAliExpressOrder && in_array($batch->state, ['ready_for_review', 'approved', 'partially_submitted', 'exception']) && bouncer()->hasPermission('dropshipping.procurement_v2.batch_approve'))
                                                 <td class="p-2.5 text-center whitespace-nowrap">
                                                     @if ($itemHasProblem)
-                                                        <form action="{{ route('admin.procurement.batches.remove_item', ['batch' => $batch->id, 'item' => $item->id]) }}" method="POST" class="inline" onsubmit="return confirm('هل أنت متأكد من إزالة هذا المنتج المتعثر وإعادته إلى احتياجات الشراء؟')">
+                                                        <form action="{{ route('admin.procurement.batches.remove_item', ['batch' => $batch->id, 'item' => $item->id]) }}" method="POST" class="inline" data-confirm-title="إزالة المنتج المتعثر" data-confirm-message="هل أنت متأكد من إزالة هذا المنتج المتعثر وإعادته إلى احتياجات الشراء؟" data-confirm-btn="نعم، إزالة المنتج" onsubmit="return openProcConfirmModal(event, this);">
                                                             @csrf
                                                             <button
                                                                 type="submit"
@@ -363,4 +363,93 @@
             </div>
         </div>
     </div>
+
+    {{-- Custom System Confirmation Modal --}}
+    <div
+        id="proc-confirm-modal"
+        dir="rtl"
+        style="display: none; position: fixed; inset: 0; z-index: 99999; background-color: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; padding: 16px;"
+        onclick="if (event.target === this) closeProcConfirmModal();"
+    >
+        <div style="width: 100%; max-width: 420px; background-color: #ffffff; border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.22); border: 1px solid #e5e7eb; overflow: hidden;">
+            <div style="padding: 18px 20px; border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                <h3 id="proc-confirm-title" style="margin: 0; font-size: 16px; font-weight: 700; color: #111827;">تأكيد الإجراء</h3>
+                <button
+                    type="button"
+                    onclick="closeProcConfirmModal();"
+                    style="background: transparent; border: none; font-size: 20px; line-height: 1; color: #6b7280; cursor: pointer; padding: 2px 6px;"
+                    aria-label="إغلاق"
+                >×</button>
+            </div>
+
+            <div style="padding: 20px;">
+                <p id="proc-confirm-message" style="margin: 0; font-size: 14px; line-height: 1.7; color: #374151;"></p>
+            </div>
+
+            <div style="padding: 14px 20px; background-color: #f9fafb; border-top: 1px solid #f3f4f6; display: flex; justify-content: flex-end; gap: 10px;">
+                <button
+                    type="button"
+                    onclick="closeProcConfirmModal();"
+                    style="padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; background-color: #ffffff; color: #374151; border: 1px solid #d1d5db; cursor: pointer;"
+                >إلغاء</button>
+
+                <button
+                    type="button"
+                    id="proc-confirm-submit-btn"
+                    onclick="submitProcConfirmModal();"
+                    style="padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; background-color: #dc2626; color: #ffffff; border: 1px solid #b91c1c; cursor: pointer;"
+                >تأكيد</button>
+            </div>
+        </div>
+    </div>
+
+    @pushOnce('scripts')
+        <script>
+            let __procPendingForm = null;
+
+            window.openProcConfirmModal = function (event, form) {
+                if (form.dataset.confirmed === '1') {
+                    return true;
+                }
+
+                if (event) {
+                    event.preventDefault();
+                }
+
+                __procPendingForm = form;
+                document.getElementById('proc-confirm-title').textContent = form.dataset.confirmTitle || 'تأكيد الإجراء';
+                document.getElementById('proc-confirm-message').textContent = form.dataset.confirmMessage || 'هل أنت متأكد من متابعة هذا الإجراء؟';
+                document.getElementById('proc-confirm-submit-btn').textContent = form.dataset.confirmBtn || 'تأكيد';
+
+                const modal = document.getElementById('proc-confirm-modal');
+                modal.style.display = 'flex';
+
+                return false;
+            };
+
+            window.closeProcConfirmModal = function () {
+                const modal = document.getElementById('proc-confirm-modal');
+                if (modal) {
+                    modal.style.display = 'none';
+                }
+                __procPendingForm = null;
+            };
+
+            window.submitProcConfirmModal = function () {
+                if (!__procPendingForm) {
+                    return;
+                }
+                const form = __procPendingForm;
+                form.dataset.confirmed = '1';
+                closeProcConfirmModal();
+                form.submit();
+            };
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    closeProcConfirmModal();
+                }
+            });
+        </script>
+    @endPushOnce
 </x-admin::layouts>
