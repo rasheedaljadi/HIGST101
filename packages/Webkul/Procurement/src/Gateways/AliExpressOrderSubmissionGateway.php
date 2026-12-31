@@ -252,9 +252,11 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
             }
         }
 
-        // 2. Query live freight options specifically for selected SKU (or use pre-selected service)
+        // 2. Query live freight options specifically for selected SKU.
+        // Only honor a pre-selected service shortcut for single-item drafts; multi-item drafts
+        // MUST resolve live freight per item to prevent DELIVERY_METHOD_NOT_EXIST.
         $directService = $items[0]['logistics_service_name'] ?? null;
-        if (! empty($directService)) {
+        if (count($items) === 1 && ! empty($directService)) {
             return new AliExpressOrderPreflight(
                 isSuccess: true,
                 isDeliverableToDestination: true,
@@ -355,12 +357,6 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                     $eKey = "{$eProdId}|{$eSkuId}|{$eQty}";
 
                     if (isset($serviceNameMap[$eKey])) {
-                        continue;
-                    }
-
-                    if (! empty($extraItem['logistics_service_name'])) {
-                        $serviceNameMap[$eKey] = (string) $extraItem['logistics_service_name'];
-
                         continue;
                     }
 
