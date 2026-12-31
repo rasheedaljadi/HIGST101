@@ -35,6 +35,8 @@ class DeliveryAssignment extends Model implements DeliveryAssignmentContract
 
     public const STATUS_RETURNED_TO_HAYEST = 'returned_to_hayest';
 
+    public const STATUS_CANCELLED = 'cancelled';
+
     /**
      * Delivery type constants.
      */

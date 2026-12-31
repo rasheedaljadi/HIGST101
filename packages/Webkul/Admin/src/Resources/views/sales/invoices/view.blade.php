@@ -431,7 +431,7 @@
             <x-admin::accordion>
                 <x-slot:header>
                     <p class="p-2.5 text-base font-semibold text-gray-600 dark:text-gray-300">
-                        @lang('admin::app.sales.orders.view.payment-and-shipping-information')
+                        @lang('admin::app.sales.orders.view.payment-and-shipping')
                     </p>
                 </x-slot>
 

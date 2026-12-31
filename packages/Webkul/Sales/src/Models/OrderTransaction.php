@@ -39,7 +39,9 @@ class OrderTransaction extends Model implements OrderTransactionContract
             return;
         }
 
-        return config('payment_methods')[$this->payment_method]['title'];
+        $title = config('payment_methods')[$this->payment_method]['title'] ?? $this->payment_method;
+
+        return trans($title);
     }
 
     /**
