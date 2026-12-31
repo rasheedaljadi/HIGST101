@@ -172,6 +172,7 @@ class OrderItemModificationService
 
             $commentText = "تم إلغاء المنتج ({$item->name} × {$activeQty}) من الطلب بواسطة الإدارة. السبب: {$reason}.";
             if ($refundedToWallet > 0) {
+                $this->recordWalletRefundOnOrder($order, $refundedToWallet);
                 $commentText .= ' تم إرجاع مبلغ '.number_format($refundedToWallet, 2).' إلى محفظة العميل.';
             }
 
@@ -365,6 +366,7 @@ class OrderItemModificationService
 
             $commentText = "تم استبدال المنتج ({$item->name}) بالمنتج ({$newProduct->name} - SKU: {$newProduct->sku}) × {$activeQty}. السبب: {$reason}.";
             if ($refundedDiff > 0) {
+                $this->recordWalletRefundOnOrder($order, $refundedDiff);
                 $commentText .= ' تم إرجاع فرق السعر ('.number_format($refundedDiff, 2).') إلى محفظة العميل.';
             }
 
@@ -577,6 +579,15 @@ class OrderItemModificationService
         );
 
         return $amount;
+    }
+
+    protected function recordWalletRefundOnOrder(Order $order, float $baseAmount): void
+    {
+        $order->sub_total_refunded = round((float) $order->sub_total_refunded + $baseAmount, 4);
+        $order->base_sub_total_refunded = round((float) $order->base_sub_total_refunded + $baseAmount, 4);
+        $order->grand_total_refunded = round((float) $order->grand_total_refunded + $baseAmount, 4);
+        $order->base_grand_total_refunded = round((float) $order->base_grand_total_refunded + $baseAmount, 4);
+        $order->save();
     }
 
     protected function resolveOrderedVariantOrProduct(OrderItem $item): ?Product

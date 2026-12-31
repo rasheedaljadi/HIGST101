@@ -125,7 +125,7 @@ class Order extends Model implements OrderContract
      */
     public function getBaseTotalDueAttribute()
     {
-        return $this->base_grand_total - $this->base_grand_total_invoiced;
+        return max(0, (float) $this->base_grand_total - (float) $this->base_grand_total_invoiced);
     }
 
     /**
@@ -133,7 +133,7 @@ class Order extends Model implements OrderContract
      */
     public function getTotalDueAttribute()
     {
-        return $this->grand_total - $this->grand_total_invoiced;
+        return max(0, (float) $this->grand_total - (float) $this->grand_total_invoiced);
     }
 
     /**
