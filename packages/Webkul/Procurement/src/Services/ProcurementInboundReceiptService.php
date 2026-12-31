@@ -93,11 +93,13 @@ class ProcurementInboundReceiptService
                     'qty_missing' => $item->qty_missing + $qtyMissing,
                 ]);
 
+                $inventoryProductId = $item->variant_product_id ?: $item->product_id;
+
                 // 2. Increment Saudi Staging Hub strictly by good quantity (is_salable = 0)
                 if ($qtyGood > 0) {
                     $inventory = ProductInventory::firstOrCreate(
                         [
-                            'product_id' => $item->product_id,
+                            'product_id' => $inventoryProductId,
                             'inventory_source_id' => $saSource->id,
                         ],
                         ['qty' => 0]
@@ -110,7 +112,7 @@ class ProcurementInboundReceiptService
                 if ($qtyDamaged > 0 && $quarantineSaSource) {
                     $quarantineInv = ProductInventory::firstOrCreate(
                         [
-                            'product_id' => $item->product_id,
+                            'product_id' => $inventoryProductId,
                             'inventory_source_id' => $quarantineSaSource->id,
                         ],
                         ['qty' => 0]
@@ -210,14 +212,16 @@ class ProcurementInboundReceiptService
                     ->where('supplier_purchase_order_id', $supplierPurchaseOrderId)
                     ->firstOrFail();
 
+                $inventoryProductId = $item->variant_product_id ?: $item->product_id;
+
                 // Deduct from Saudi staging stock
-                $saInv = ProductInventory::where('product_id', $item->product_id)
+                $saInv = ProductInventory::where('product_id', $inventoryProductId)
                     ->where('inventory_source_id', $saSource->id)
                     ->lockForUpdate()
                     ->first();
 
                 if (! $saInv || $saInv->qty < $qty) {
-                    throw new DomainException("Insufficient stock in 'hayest_dropship_sa' for product #{$item->product_id}. Available: ".($saInv?->qty ?? 0).", Required: {$qty}");
+                    throw new DomainException("Insufficient stock in 'hayest_dropship_sa' for product #{$inventoryProductId}. Available: ".($saInv?->qty ?? 0).", Required: {$qty}");
                 }
 
                 $saInv->decrement('qty', $qty);
@@ -280,11 +284,13 @@ class ProcurementInboundReceiptService
                     ->where('supplier_purchase_order_id', $supplierPurchaseOrderId)
                     ->firstOrFail();
 
+                $inventoryProductId = $item->variant_product_id ?: $item->product_id;
+
                 // 1. Increment Yemen Dropship Hub by good quantity (is_salable = 1, is_delivery_source = 1)
                 if ($qtyGood > 0) {
                     $yeInv = ProductInventory::firstOrCreate(
                         [
-                            'product_id' => $item->product_id,
+                            'product_id' => $inventoryProductId,
                             'inventory_source_id' => $yeSource->id,
                         ],
                         ['qty' => 0]
@@ -297,7 +303,7 @@ class ProcurementInboundReceiptService
                 if ($qtyDamaged > 0 && $quarantineYeSource) {
                     $quarantineInv = ProductInventory::firstOrCreate(
                         [
-                            'product_id' => $item->product_id,
+                            'product_id' => $inventoryProductId,
                             'inventory_source_id' => $quarantineYeSource->id,
                         ],
                         ['qty' => 0]
