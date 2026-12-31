@@ -500,7 +500,7 @@
             methods: {
                 initCategories() {
                     try {
-                        const stored = localStorage.getItem('categories_tree_v5');
+                        const stored = localStorage.getItem('categories_tree_v6');
 
                         if (stored) {
                             this.categories = JSON.parse(stored);
@@ -512,12 +512,14 @@
                 },
 
                 getCategories() {
-                    this.$axios.get("{{ route('shop.api.categories.tree') }}")
+                    this.$axios.get("{{ route('shop.api.categories.tree') }}", {
+                            params: { only_with_products: 1 }
+                        })
                         .then(response => {
                             this.isLoading = false;
                             this.categories = response.data.data;
                             try {
-                                localStorage.setItem('categories_tree_v5', JSON.stringify(this.categories));
+                                localStorage.setItem('categories_tree_v6', JSON.stringify(this.categories));
                             } catch (e) {}
                         })
                         .catch(error => {

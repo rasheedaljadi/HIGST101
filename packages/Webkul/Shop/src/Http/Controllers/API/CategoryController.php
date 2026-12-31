@@ -57,6 +57,13 @@ class CategoryController extends APIController
             $categoryIdsWithProducts = DB::table('product_categories')
                 ->join('products', 'products.id', '=', 'product_categories.product_id')
                 ->join('product_channels', 'product_channels.product_id', '=', 'products.id')
+                ->join('product_flat', function ($join) {
+                    $join->on('product_flat.product_id', '=', 'products.id')
+                        ->where('product_flat.status', 1)
+                        ->where('product_flat.visible_individually', 1)
+                        ->where('product_flat.channel', core()->getCurrentChannelCode())
+                        ->where('product_flat.locale', app()->getLocale());
+                })
                 ->where('product_channels.channel_id', core()->getCurrentChannel()->id)
                 ->pluck('product_categories.category_id')
                 ->unique()
