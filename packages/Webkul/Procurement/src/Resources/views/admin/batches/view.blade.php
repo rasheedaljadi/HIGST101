@@ -246,7 +246,7 @@
                                                 }
                                             }
                                         @endphp
-                                        <tr class="{{ $itemHasProblem ? 'bg-rose-50/80 dark:bg-rose-950/30' : '' }}">
+                                        <tr style="{{ $itemHasProblem ? 'background-color: #fff1f2;' : '' }}">
                                             <td class="p-2.5">
                                                 <div class="flex items-center gap-1.5 flex-wrap">
                                                     <span class="font-semibold text-gray-900 dark:text-white">{{ $item->product?->name ?: $item->supplier_product_id }}</span>
@@ -254,14 +254,20 @@
                                                         <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shadow-sm" title="منتج Choice - شحن مجاني">Choice</span>
                                                     @endif
                                                     @if ($itemHasProblem)
-                                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200 border border-rose-300 dark:border-rose-700">
+                                                        <span
+                                                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                                            style="background-color: #ffe4e6; color: #9f1239; border: 1px solid #fda4af;"
+                                                        >
                                                             ⚠️ سبب تعثر الإرسال
                                                         </span>
                                                     @endif
                                                 </div>
                                                 <div class="font-mono text-gray-500">{{ $item->supplier_sku_id }}</div>
                                                 @if ($itemHasProblem && $itemProblemReason)
-                                                    <div class="mt-1.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-100/70 dark:bg-rose-950/50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800 dark:text-rose-200 leading-relaxed">
+                                                    <div
+                                                        class="mt-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold leading-relaxed"
+                                                        style="background-color: #ffe4e6; color: #881337; border: 1px solid #fda4af;"
+                                                    >
                                                         {{ $itemProblemReason }}
                                                     </div>
                                                 @endif
@@ -303,7 +309,8 @@
                                                         @csrf
                                                         <button
                                                             type="submit"
-                                                            class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all border {{ $itemHasProblem ? 'bg-rose-600 text-white border-rose-700 hover:bg-rose-700 shadow-sm' : 'bg-white text-rose-600 border-rose-300 hover:bg-rose-50 dark:bg-gray-800 dark:text-rose-300 dark:border-rose-800' }}"
+                                                            class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-all shadow-sm"
+                                                            style="{{ $itemHasProblem ? 'background-color: #dc2626; color: #ffffff; border: 1px solid #b91c1c; cursor: pointer;' : 'background-color: #ffffff; color: #b91c1c; border: 1px solid #fca5a5; cursor: pointer;' }}"
                                                             title="إزالة هذا المنتج فقط وإعادته إلى احتياجات الشراء"
                                                         >
                                                             <span>إزالة المنتج</span>
