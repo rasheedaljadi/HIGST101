@@ -45,12 +45,15 @@ class ProcurementDemandService
             foreach ($order->items as $item) {
                 $classification = $this->eligibilityService->classifyOrderItem($item);
                 $qtyRequested = (int) $item->qty_ordered;
+                $inventoryProductId = ! empty($classification['variant_product_id'])
+                    ? (int) $classification['variant_product_id']
+                    : (int) $item->product_id;
 
                 // 1. Internal Product Rule: Never create external demand or AliExpress PO
                 if (! $classification['is_imported']) {
                     $internalStock = 0;
                     if ($internalSource) {
-                        $inv = ProductInventory::where('product_id', $item->product_id)
+                        $inv = ProductInventory::where('product_id', $inventoryProductId)
                             ->where('inventory_source_id', $internalSource->id)
                             ->first();
                         $internalStock = (int) ($inv?->qty ?? 0);
@@ -99,7 +102,7 @@ class ProcurementDemandService
                 $availableYeStock = 0;
                 if ($yeDropshipSource) {
                     // Atomically lock or create the ProductInventory record to prevent race conditions
-                    $inv = ProductInventory::where('product_id', $item->product_id)
+                    $inv = ProductInventory::where('product_id', $inventoryProductId)
                         ->where('inventory_source_id', $yeDropshipSource->id)
                         ->where('vendor_id', 0)
                         ->lockForUpdate()
@@ -109,7 +112,7 @@ class ProcurementDemandService
                         try {
                             $inv = ProductInventory::firstOrCreate(
                                 [
-                                    'product_id' => $item->product_id,
+                                    'product_id' => $inventoryProductId,
                                     'inventory_source_id' => $yeDropshipSource->id,
                                     'vendor_id' => 0,
                                 ],
@@ -117,7 +120,7 @@ class ProcurementDemandService
                             );
                         } catch (\Throwable) {
                             // Retry query in case of parallel insertion
-                            $inv = ProductInventory::where('product_id', $item->product_id)
+                            $inv = ProductInventory::where('product_id', $inventoryProductId)
                                 ->where('inventory_source_id', $yeDropshipSource->id)
                                 ->where('vendor_id', 0)
                                 ->first();
