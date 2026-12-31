@@ -205,6 +205,7 @@ return [
             'delivery_failed' => 'Delivery Failed',
             'retry_scheduled' => 'Retry Scheduled',
             'returned_to_hayest' => 'Returned to Central',
+            'cancelled' => 'Cancelled',
         ],
     ],
 ];

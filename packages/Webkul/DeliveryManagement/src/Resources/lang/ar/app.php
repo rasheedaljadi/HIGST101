@@ -80,6 +80,7 @@ return [
                 'delivery_failed' => 'تعذر التسليم',
                 'retry_scheduled' => 'مجدول لإعادة المحاولة',
                 'returned_to_hayest' => 'مرتجع للمستودع المركزي',
+                'cancelled' => 'ملغي',
             ],
         ],
 
@@ -218,6 +219,7 @@ return [
             'delivery_failed' => 'تعذر التسليم',
             'retry_scheduled' => 'مجدول لإعادة المحاولة',
             'returned_to_hayest' => 'مرتجع للمستودع المركزي',
+            'cancelled' => 'ملغي',
         ],
     ],
 ];
