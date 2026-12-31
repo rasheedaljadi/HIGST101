@@ -809,6 +809,8 @@
                     if (titleText && progressTitle) progressTitle.textContent = titleText;
                 }
 
+                let bulkPollTimer = null;
+
                 function startBulkSync(syncAllBtn) {
                     bulkSyncActive = true;
                     cancelSync = false;
@@ -817,10 +819,10 @@
                         syncAllBtn.disabled = true;
                         syncAllBtn.classList.add('opacity-50', 'cursor-not-allowed');
                     }
-                    
+
                     const cancelBulkBtn = $('ae-cancel-bulk-btn');
                     if (cancelBulkBtn) {
-                        cancelBulkBtn.disabled = false;
+                        cancelBulkBtn.disabled = true;
                     }
 
                     const progressPanel = $('ae-bulk-progress-panel');
@@ -830,42 +832,93 @@
                     }
                     const progressLog = $('bulk-progress-log');
                     if (progressLog) progressLog.innerHTML = '';
-                    updateProgressBar(0);
+                    updateProgressBar(0, 'جاري إطلاق المزامنة في الخلفية...');
 
-                    logBulk('🔄 جاري جلب قائمة المعرفات القابلة للمزامنة...');
+                    logBulk('🔄 جاري إرسال طلب المزامنة الجماعية إلى الخادم...');
 
-                    fetch("{{ route('admin.dropshipping.sync.get_all_syncable') }}", {
+                    fetch("{{ route('admin.dropshipping.sync.start_bulk') }}", {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'X-CSRF-TOKEN': '{{ csrf_token() }}'
                         }
                     })
+                    .then(res => res.json().then(body => ({ ok: res.ok, body })))
+                    .then(({ ok, body }) => {
+                        if (!ok || !body.success) {
+                            logBulk(`✖ ${body.message || 'تعذر إطلاق المزامنة.'}`);
+                            finishBulkSync('فشل إطلاق المزامنة الجماعية');
+                            return;
+                        }
+
+                        logBulk(`✓ ${body.message}`);
+                        const totalCard = $('stat-total-count');
+                        if (totalCard && body.total) totalCard.textContent = body.total;
+
+                        pollBulkStatus(body.run_id);
+                    })
+                    .catch(err => {
+                        logBulk(`✖ خطأ أثناء إطلاق المزامنة: ${err.message || err}`);
+                        finishBulkSync('فشل إطلاق المزامنة الجماعية');
+                    });
+                }
+
+                function pollBulkStatus(runId) {
+                    if (bulkPollTimer) {
+                        clearTimeout(bulkPollTimer);
+                        bulkPollTimer = null;
+                    }
+
+                    const statusUrl = "{{ route('admin.dropshipping.sync.bulk_status') }}" + (runId ? `?run_id=${encodeURIComponent(runId)}` : '');
+
+                    fetch(statusUrl, {
+                        headers: { 'Accept': 'application/json' }
+                    })
                     .then(res => res.json())
                     .then(data => {
-                        const ids = data.ids || [];
+                        if (!data || !data.run_id) {
+                            return;
+                        }
+
+                        const progressPanel = $('ae-bulk-progress-panel');
+                        if (progressPanel) {
+                            progressPanel.classList.remove('hidden');
+                            progressPanel.classList.add('flex');
+                        }
 
                         const totalCard = $('stat-total-count');
                         const successCard = $('stat-success-count');
                         const failedCard = $('stat-failed-count');
-                        if (totalCard) totalCard.textContent = ids.length;
-                        if (successCard) successCard.textContent = 0;
-                        if (failedCard) failedCard.textContent = 0;
+                        if (totalCard) totalCard.textContent = data.total ?? 0;
+                        if (successCard) successCard.textContent = data.success ?? 0;
+                        if (failedCard) failedCard.textContent = data.failed ?? 0;
 
-                        if (ids.length === 0) {
-                            logBulk('ℹ️ لا توجد منتجات مستوردة للمزامنة.');
-                            finishBulkSync('اكتمل: لا توجد منتجات صالحة للمزامنة');
-                            return;
+                        const syncAllBtn = $('ae-sync-all-btn');
+                        if (data.active) {
+                            bulkSyncActive = true;
+                            if (syncAllBtn) {
+                                syncAllBtn.disabled = true;
+                                syncAllBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                            }
+                            updateProgressBar(
+                                data.percent ?? 0,
+                                `جاري المزامنة في الخلفية: ${data.processed} من أصل ${data.total} (نجح: ${data.success}، فشل: ${data.failed})...`
+                            );
+                            bulkPollTimer = setTimeout(() => pollBulkStatus(data.run_id), 3000);
+                        } else {
+                            logBulk(`✨ اكتملت المزامنة في الخلفية (نجح: ${data.success}، فشل: ${data.failed}).`);
+                            finishBulkSync(`اكتملت المزامنة (نجح: ${data.success}، فشل: ${data.failed})`);
                         }
-
-                        logBulk(`✓ تم العثور على ${ids.length} منتج(اً) جاهزاً للمزامنة.`);
-                        processSequentialSync(ids, 0, 0, 0);
                     })
-                    .catch(err => {
-                        logBulk(`✖ خطأ أثناء استرداد المعرفات: ${err.message || err}`);
-                        finishBulkSync('فشل المزامنة الجماعية');
+                    .catch(() => {
+                        if (bulkSyncActive) {
+                            bulkPollTimer = setTimeout(() => pollBulkStatus(runId), 4000);
+                        }
                     });
                 }
+
+                // Auto-resume live progress bar if a background sync is already running on page load
+                pollBulkStatus(null);
 
                 function processSequentialSync(ids, index, successCount, failedCount) {
                     if (cancelSync) {

@@ -75,6 +75,12 @@ Route::prefix(config('app.admin_url'))->middleware(['web', 'admin'])->group(func
     Route::post('dropshipping/sync/get-all-syncable', [AliExpressSyncController::class, 'getAllSyncable'])
         ->name('admin.dropshipping.sync.get_all_syncable');
 
+    Route::post('dropshipping/sync/start-bulk', [AliExpressSyncController::class, 'startBulk'])
+        ->name('admin.dropshipping.sync.start_bulk');
+
+    Route::get('dropshipping/sync/bulk-status', [AliExpressSyncController::class, 'bulkStatus'])
+        ->name('admin.dropshipping.sync.bulk_status');
+
     Route::post('dropshipping/sync/outbox/replay/{id}', [AliExpressSyncController::class, 'replayOutbox'])
         ->name('admin.dropshipping.sync.outbox.replay');
 

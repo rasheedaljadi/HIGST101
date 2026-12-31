@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\AliExpress;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\AliExpress\SyncProductJob;
 use App\Models\AliExpressProductImport;
 use App\Services\AliExpress\AliExpressProductSyncer;
 use Illuminate\Http\JsonResponse;
@@ -178,6 +179,124 @@ class AliExpressSyncController extends Controller
 
         return response()->json([
             'ids' => $ids,
+        ]);
+    }
+
+    /**
+     * Start a background manual bulk sync via the server queue so it survives page refreshes.
+     */
+    public function startBulk(): JsonResponse
+    {
+        $existingRun = SyncRun::where('provider', 'aliexpress')
+            ->where('status', 'RUNNING')
+            ->where('started_at', '>=', now()->subHours(3))
+            ->orderByDesc('started_at')
+            ->first();
+
+        if ($existingRun) {
+            $meta = is_array($existingRun->metadata) ? $existingRun->metadata : [];
+            $stats = is_array($existingRun->statistics) ? $existingRun->statistics : [];
+
+            return response()->json([
+                'success' => true,
+                'already_running' => true,
+                'run_id' => $existingRun->id,
+                'total' => (int) ($meta['total_products'] ?? $stats['scanned'] ?? 0),
+                'message' => 'توجد عملية مزامنة جارية بالفعل في الخلفية.',
+            ]);
+        }
+
+        $imports = AliExpressProductImport::where('status', 'success')
+            ->whereNotNull('product_id')
+            ->whereHas('product')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $total = $imports->count();
+        if ($total === 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا توجد منتجات صالحة للمزامنة.',
+            ], 422);
+        }
+
+        $run = SyncRun::create([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'provider' => 'aliexpress',
+            'status' => 'RUNNING',
+            'lock_owner' => gethostname() ?: 'web',
+            'worker_id' => (string) (auth()->guard('admin')->id() ?? 'admin'),
+            'cursor' => [],
+            'metadata' => [
+                'mode' => 'manual_queued',
+                'total_products' => $total,
+            ],
+            'health_snapshot' => [],
+            'statistics' => [
+                'scanned' => $total,
+                'processed' => 0,
+                'success' => 0,
+                'failed' => 0,
+                'errors_count' => 0,
+            ],
+            'started_at' => now(),
+            'heartbeat_at' => now(),
+        ]);
+
+        foreach ($imports as $index => $import) {
+            // Stagger by 5s per product to stay safely under 50 calls/min
+            SyncProductJob::dispatch($import, $run->id)->delay(now()->addSeconds($index * 5));
+        }
+
+        return response()->json([
+            'success' => true,
+            'already_running' => false,
+            'run_id' => $run->id,
+            'total' => $total,
+            'message' => "تم إطلاق مزامنة {$total} منتجاً في الخلفية بنجاح (تستمر حتى عند تحديث أو إغلاق الصفحة).",
+        ]);
+    }
+
+    /**
+     * Get live progress of an active or requested background manual bulk sync.
+     */
+    public function bulkStatus(Request $request): JsonResponse
+    {
+        $runId = $request->query('run_id');
+
+        if ($runId) {
+            $run = SyncRun::find($runId);
+        } else {
+            $run = SyncRun::where('provider', 'aliexpress')
+                ->where('status', 'RUNNING')
+                ->where('started_at', '>=', now()->subHours(3))
+                ->orderByDesc('started_at')
+                ->first();
+        }
+
+        if (! $run) {
+            return response()->json([
+                'active' => false,
+            ]);
+        }
+
+        $meta = is_array($run->metadata) ? $run->metadata : [];
+        $stats = is_array($run->statistics) ? $run->statistics : [];
+        $total = (int) ($meta['total_products'] ?? $stats['scanned'] ?? 0);
+        $processed = (int) ($stats['processed'] ?? 0);
+        $success = (int) ($stats['success'] ?? 0);
+        $failed = (int) ($stats['failed'] ?? 0);
+        $percent = $total > 0 ? min(100, (int) round(($processed / $total) * 100)) : 0;
+
+        return response()->json([
+            'active' => $run->status === 'RUNNING',
+            'run_id' => $run->id,
+            'status' => $run->status,
+            'total' => $total,
+            'processed' => $processed,
+            'success' => $success,
+            'failed' => $failed,
+            'percent' => $percent,
         ]);
     }
 

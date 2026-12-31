@@ -10,8 +10,10 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
+use Webkul\Fulfillment\Models\SyncRun;
 
 class SyncProductJob implements ShouldQueue
 {
@@ -51,7 +53,8 @@ class SyncProductJob implements ShouldQueue
      * Create a new job instance.
      */
     public function __construct(
-        protected AliExpressProductImport $import
+        protected AliExpressProductImport $import,
+        protected ?string $syncRunId = null
     ) {}
 
     /**
@@ -73,6 +76,7 @@ class SyncProductJob implements ShouldQueue
 
         try {
             $syncer->sync($this->import);
+            $this->recordSyncRunProgress(true);
         } catch (Throwable $e) {
             $err = strtolower($e->getMessage());
             if (
@@ -103,6 +107,52 @@ class SyncProductJob implements ShouldQueue
      */
     public function failed(Throwable $exception): void
     {
+        $this->recordSyncRunProgress(false);
         Log::channel('aliexpress')->error("SyncProductJob failed for import ID: {$this->import->id}. Error: ".$exception->getMessage());
+    }
+
+    /**
+     * Atomically record progress into sync_runs when dispatched from a tracked bulk run.
+     */
+    protected function recordSyncRunProgress(bool $succeeded): void
+    {
+        if (! $this->syncRunId) {
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($succeeded) {
+                $run = SyncRun::where('id', $this->syncRunId)->lockForUpdate()->first();
+                if (! $run) {
+                    return;
+                }
+
+                $stats = is_array($run->statistics) ? $run->statistics : [];
+                $meta = is_array($run->metadata) ? $run->metadata : [];
+                $total = (int) ($meta['total_products'] ?? $stats['scanned'] ?? 0);
+
+                $stats['processed'] = (int) ($stats['processed'] ?? 0) + 1;
+                if ($succeeded) {
+                    $stats['success'] = (int) ($stats['success'] ?? 0) + 1;
+                } else {
+                    $stats['failed'] = (int) ($stats['failed'] ?? 0) + 1;
+                    $stats['errors_count'] = (int) ($stats['errors_count'] ?? 0) + 1;
+                }
+
+                $update = [
+                    'statistics' => $stats,
+                    'heartbeat_at' => now(),
+                ];
+
+                if ($total > 0 && $stats['processed'] >= $total) {
+                    $update['status'] = 'COMPLETED';
+                    $update['completed_at'] = now();
+                }
+
+                $run->update($update);
+            });
+        } catch (Throwable $e) {
+            Log::channel('aliexpress')->warning('Failed to update SyncRun progress: '.$e->getMessage());
+        }
     }
 }
