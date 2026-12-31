@@ -19,7 +19,9 @@ use Illuminate\Console\Command;
 class AliExpressSyncShipping extends Command
 {
     protected $signature = 'aliexpress:sync-shipping
-        {--all : Refresh shipping for all successful imports, not just those missing it}';
+        {--all : Refresh shipping for all successful imports, not just those missing it}
+        {--stale-days= : Refresh imports whose shipping_synced_at is NULL or older than N days}
+        {--limit= : Maximum number of imports to process in this run}';
 
     protected $description = 'Fetch & cache AliExpress shipping cost/ETA for imported products (offline storefront pricing)';
 
@@ -30,8 +32,24 @@ class AliExpressSyncShipping extends Command
             ->whereNotNull('product_id')
             ->whereHas('product');
 
-        if (! $this->option('all')) {
+        $staleDays = $this->option('stale-days');
+        if ($staleDays !== null && $staleDays !== '') {
+            $cutoff = now()->subDays(max(0, (int) $staleDays));
+            $query->where(function ($q) use ($cutoff) {
+                $q->whereNull('shipping_synced_at')
+                    ->orWhere('shipping_synced_at', '<', $cutoff);
+            });
+        } elseif (! $this->option('all')) {
             $query->whereNull('base_shipping_cost');
+        }
+
+        // Prioritize never-synced rows first, then oldest synced rows.
+        $query->orderByRaw('CASE WHEN shipping_synced_at IS NULL THEN 0 ELSE 1 END ASC')
+            ->orderBy('shipping_synced_at', 'asc');
+
+        $limit = $this->option('limit');
+        if ($limit !== null && (int) $limit > 0) {
+            $query->limit((int) $limit);
         }
 
         $imports = $query->get();
@@ -46,8 +64,14 @@ class AliExpressSyncShipping extends Command
 
         $updated = 0;
         $failed = 0;
+        $total = $imports->count();
 
-        foreach ($imports as $import) {
+        foreach ($imports as $index => $import) {
+            if ($index > 0) {
+                // Keep comfortably under AliExpress 50 calls/min local rate limit (~42 calls/min).
+                usleep(1400000);
+            }
+
             // Use the representative variant SKU from the cached snapshot.
             $skuId = data_get($import->payload_snapshot, 'variants.0.sku_id');
 

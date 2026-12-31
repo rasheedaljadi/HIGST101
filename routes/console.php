@@ -31,3 +31,12 @@ Schedule::command('orders:check-unclosed-reminders')
     ->dailyAt('09:00')
     ->withoutOverlapping()
     ->runInBackground();
+
+/**
+ * HIGEST AliExpress Stale/Missing Shipping Sync Scheduler (04:30 AM Daily)
+ * Runs 1 hour after product sync (03:30 AM) to avoid API contention.
+ */
+Schedule::command('aliexpress:sync-shipping --stale-days=7')
+    ->dailyAt('04:30')
+    ->withoutOverlapping()
+    ->runInBackground();

@@ -3,6 +3,7 @@
 namespace App\Jobs\AliExpress;
 
 use App\Models\AliExpressProductImport;
+use App\Services\AliExpress\AliExpressFreightService;
 use App\Services\AliExpress\AliExpressProductSyncer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -76,6 +77,7 @@ class SyncProductJob implements ShouldQueue
 
         try {
             $syncer->sync($this->import);
+            $this->refreshShippingIfStale();
             $this->recordSyncRunProgress(true);
         } catch (Throwable $e) {
             $err = strtolower($e->getMessage());
@@ -109,6 +111,46 @@ class SyncProductJob implements ShouldQueue
     {
         $this->recordSyncRunProgress(false);
         Log::channel('aliexpress')->error("SyncProductJob failed for import ID: {$this->import->id}. Error: ".$exception->getMessage());
+    }
+
+    /**
+     * Refresh cached shipping cost/ETA during manual or queued product sync
+     * only when missing or older than 7 days (non-fatal if freight query fails).
+     */
+    protected function refreshShippingIfStale(): void
+    {
+        try {
+            $this->import->refresh();
+            if ($this->import->status !== 'success' || ! $this->import->product_id) {
+                return;
+            }
+
+            if ($this->import->shipping_synced_at && $this->import->shipping_synced_at->gt(now()->subDays(7))) {
+                return;
+            }
+
+            $skuId = data_get($this->import->payload_snapshot, 'variants.0.sku_id');
+            $shipping = app(AliExpressFreightService::class)->quote(
+                $this->import->aliexpress_product_id,
+                $skuId ? (string) $skuId : null
+            );
+
+            if ($shipping === null) {
+                return;
+            }
+
+            $this->import->forceFill([
+                'base_shipping_cost' => $shipping['cost'],
+                'shipping_currency' => $shipping['currency'],
+                'shipping_min_days' => $shipping['min_days'],
+                'shipping_max_days' => $shipping['max_days'],
+                'shipping_company' => $shipping['company'],
+                'shipping_tracking' => $shipping['tracking'],
+                'shipping_synced_at' => now(),
+            ])->save();
+        } catch (Throwable $e) {
+            Log::channel('aliexpress')->warning("Non-fatal shipping refresh skipped for import ID: {$this->import->id}. Error: ".$e->getMessage());
+        }
     }
 
     /**
