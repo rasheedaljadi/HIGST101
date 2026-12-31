@@ -123,19 +123,24 @@ class GraphQLController extends Controller
         }
 
         if (! empty($result->errors)) {
+            $safeVariables = $this->redactSensitiveVariables($variables);
+
             foreach ($result->errors as $error) {
                 Log::error('[MobileApi GraphQL Error] '.$error->getMessage(), [
                     'previous' => $error->getPrevious()?->getMessage(),
-                    'trace' => $error->getPrevious()?->getTraceAsString(),
-                    'query' => $query,
-                    'variables' => $variables,
+                    'trace' => config('app.debug') ? $error->getPrevious()?->getTraceAsString() : null,
+                    'variables' => $safeVariables,
                 ]);
             }
         }
 
         $result->setErrorFormatter(function (Error $error) {
             $prev = $error->getPrevious();
-            $msg = $prev ? $prev->getMessage() : $error->getMessage();
+            if (config('app.debug')) {
+                $msg = $prev ? $prev->getMessage() : $error->getMessage();
+            } else {
+                $msg = $prev ? 'حدث خطأ أثناء معالجة الطلب. يرجى المحاولة لاحقاً.' : $error->getMessage();
+            }
 
             return [
                 'message' => $msg,
@@ -146,8 +151,46 @@ class GraphQLController extends Controller
 
         $debug = config('app.debug')
             ? (DebugFlag::INCLUDE_DEBUG_MESSAGE | DebugFlag::INCLUDE_TRACE)
-            : DebugFlag::INCLUDE_DEBUG_MESSAGE;
+            : DebugFlag::NONE;
 
         return response()->json($result->toArray($debug));
+    }
+
+    /**
+     * Redact sensitive keys recursively before logging GraphQL variables.
+     */
+    protected function redactSensitiveVariables(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        $sensitiveKeys = [
+            'password',
+            'password_confirmation',
+            'current_password',
+            'new_password',
+            'token',
+            'api_token',
+            'access_token',
+            'refresh_token',
+            'otp',
+            'secret',
+            'card_number',
+            'cvv',
+        ];
+
+        $redacted = [];
+        foreach ($value as $k => $v) {
+            if (is_string($k) && in_array(strtolower($k), $sensitiveKeys, true)) {
+                $redacted[$k] = '[REDACTED]';
+            } elseif (is_array($v)) {
+                $redacted[$k] = $this->redactSensitiveVariables($v);
+            } else {
+                $redacted[$k] = $v;
+            }
+        }
+
+        return $redacted;
     }
 }
