@@ -3,6 +3,7 @@
 namespace App\Services\AliExpress;
 
 use App\Models\AliExpressProductImport;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -101,6 +102,88 @@ class AliExpressFreightService
         }
 
         return $this->pickBestOption($options, $currency);
+    }
+
+    /**
+     * Lightweight cached deliverability check used during checkout to catch
+     * AliExpress error 505 (DELIVERY_NOT_AVAILABLE_TO_YOUR_ADDRESS) BEFORE
+     * the customer pays. Fails open on transient errors or rate limits so
+     * valid checkouts are never blocked.
+     *
+     * @return array{deliverable:bool, code:string}
+     */
+    public function checkDeliverability(
+        string $productId,
+        ?string $skuId = null,
+        int $quantity = 1,
+        ?string $country = null,
+        ?string $currency = null
+    ): array {
+        $country ??= (string) config('aliexpress.import.ship_to_country', 'SA');
+        $currency ??= $this->resolveCurrency();
+        $qty = max(1, $quantity);
+        $skuKey = $skuId ?: 'base';
+        $cacheKey = "ae_freight_ok:{$productId}:{$skuKey}:{$qty}:{$country}";
+
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached) && array_key_exists('deliverable', $cached)) {
+            return $cached;
+        }
+
+        try {
+            $token = $this->oauthService->latestToken();
+            if ($token === null || ! $token->isAccessTokenValid()) {
+                return ['deliverable' => true, 'code' => 'NO_VALID_TOKEN'];
+            }
+
+            $req = [
+                'productId' => $productId,
+                'shipToCountry' => $country,
+                'quantity' => $qty,
+                'currency' => $currency,
+                'language' => 'en_US',
+                'locale' => 'en_US',
+            ];
+
+            if ($skuId !== null && $skuId !== '') {
+                $req['selectedSkuId'] = $skuId;
+            }
+
+            $result = $this->apiClient->call('aliexpress.ds.freight.query', $token->access_token, [
+                'queryDeliveryReq' => $req,
+            ]);
+
+            if (($result['ok'] ?? false) === false) {
+                return ['deliverable' => true, 'code' => 'API_SKIPPED'];
+            }
+
+            $body = $result['body']['aliexpress_ds_freight_query_response'] ?? $result['body'] ?? [];
+            $code = (int) data_get($body, 'result.code', 200);
+            $msg = (string) data_get($body, 'result.msg', '');
+
+            if ($code === 505 || str_contains($msg, 'DELIVERY_NOT_AVAILABLE')) {
+                $verdict = ['deliverable' => false, 'code' => 'DELIVERY_NOT_AVAILABLE_TO_YOUR_ADDRESS'];
+                Cache::put($cacheKey, $verdict, now()->addMinutes(10));
+
+                return $verdict;
+            }
+
+            if ($code === 508 || str_contains($msg, 'DELIVERY_RATE_LIMIT')) {
+                return ['deliverable' => true, 'code' => 'RATE_LIMIT_SKIPPED'];
+            }
+
+            $verdict = ['deliverable' => true, 'code' => 'OK'];
+            Cache::put($cacheKey, $verdict, now()->addMinutes(10));
+
+            return $verdict;
+        } catch (\Throwable $e) {
+            Log::channel('aliexpress')->warning('Checkout deliverability check skipped: '.$e->getMessage(), [
+                'product_id' => $productId,
+                'qty' => $qty,
+            ]);
+
+            return ['deliverable' => true, 'code' => 'EXCEPTION_SKIPPED'];
+        }
     }
 
     /**

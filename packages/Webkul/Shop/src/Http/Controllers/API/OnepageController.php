@@ -2,6 +2,8 @@
 
 namespace Webkul\Shop\Http\Controllers\API;
 
+use App\Models\AliExpressProductImport;
+use App\Services\AliExpress\AliExpressFreightService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Response;
@@ -13,6 +15,7 @@ use Webkul\DeliveryManagement\Models\DeliveryPoint;
 use Webkul\DeliveryManagement\Services\GovernorateDeliveryValidator;
 use Webkul\DeliveryManagement\Services\PaymentEligibilityChecker;
 use Webkul\DeliveryManagement\Services\ShippingMethodAdapter;
+use Webkul\Fulfillment\Models\ExternalVariantProjection;
 use Webkul\Payment\Facades\Payment;
 use Webkul\Sales\Repositories\OrderRepository;
 use Webkul\Sales\Transformers\OrderResource;
@@ -434,6 +437,63 @@ class OnepageController extends APIController
                     'receipt.mimes' => 'صيغة مرفق التحويل غير مدعومة (المسموح: jpg, jpeg, png, webp, pdf).',
                     'receipt.max' => 'حجم مرفق التحويل يجب ألا يتجاوز 5 ميجابايت.',
                 ]);
+            }
+        }
+
+        $this->validateAliExpressDeliverability($cart);
+    }
+
+    /**
+     * Early cached check at checkout to prevent customers from paying for
+     * AliExpress items/quantities rejected with DELIVERY_NOT_AVAILABLE_TO_YOUR_ADDRESS (505).
+     */
+    protected function validateAliExpressDeliverability($cart): void
+    {
+        if (! $cart || $cart->items->isEmpty()) {
+            return;
+        }
+
+        if (! class_exists(AliExpressFreightService::class) || ! class_exists(AliExpressProductImport::class)) {
+            return;
+        }
+
+        $freight = app(AliExpressFreightService::class);
+
+        foreach ($cart->items as $item) {
+            if ($item->parent_id !== null) {
+                continue;
+            }
+
+            $import = AliExpressProductImport::where('product_id', $item->product_id)
+                ->where('status', 'success')
+                ->first();
+
+            if (! $import || empty($import->aliexpress_product_id)) {
+                continue;
+            }
+
+            $skuId = null;
+            $variantId = data_get($item->additional, 'selected_configurable_option');
+            if ($variantId && class_exists(ExternalVariantProjection::class)) {
+                $skuId = ExternalVariantProjection::where('variant_product_id', (int) $variantId)
+                    ->where('provider', 'aliexpress')
+                    ->value('external_sku_id');
+            }
+
+            if (! $skuId) {
+                $skuId = data_get($import->payload_snapshot, 'variants.0.sku_id');
+            }
+
+            $check = $freight->checkDeliverability(
+                (string) $import->aliexpress_product_id,
+                $skuId ? (string) $skuId : null,
+                (int) $item->quantity
+            );
+
+            if (! ($check['deliverable'] ?? true)) {
+                throw new \Exception(
+                    "عذراً، المنتج ({$item->name}) غير قابل للشحن بالكمية المطلوبة ({$item->quantity}). يرجى تقليل الكمية أو إزالة المنتج ثم إعادة المحاولة."
+                );
             }
         }
     }
