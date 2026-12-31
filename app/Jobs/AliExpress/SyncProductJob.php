@@ -75,7 +75,13 @@ class SyncProductJob implements ShouldQueue
             $syncer->sync($this->import);
         } catch (Throwable $e) {
             $err = strtolower($e->getMessage());
-            if (str_contains($err, 'circuit breaker active') || str_contains($err, 'appapicalllimit') || str_contains($err, 'ban will last')) {
+            if (
+                str_contains($err, 'circuit breaker active')
+                || str_contains($err, 'local rate limiter')
+                || str_contains($err, 'maximum 60 calls per minute')
+                || str_contains($err, 'appapicalllimit')
+                || str_contains($err, 'ban will last')
+            ) {
                 $releaseDelay = 300;
                 $currentBanUntil = (int) Cache::get('aliexpress:api:ban_until', 0);
                 if ($currentBanUntil > time()) {

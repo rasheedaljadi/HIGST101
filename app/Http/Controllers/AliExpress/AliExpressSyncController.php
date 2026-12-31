@@ -146,6 +146,12 @@ class AliExpressSyncController extends Controller
             $import = AliExpressProductImport::find($id);
             $errorMessage = $import ? ($import->error ?? $e->getMessage()) : $e->getMessage();
 
+            if (str_contains(strtolower($errorMessage), 'local rate limiter') || str_contains(strtolower($errorMessage), 'maximum 60 calls per minute')) {
+                $errorMessage = 'تم تجاوز الحد المؤقت لعدد الطلبات المسموح بها لعلي إكسبريس (60 طلباً في الدقيقة) لحماية الحساب من الحظر. يرجى الانتظار دقيقة واحدة ثم إعادة المحاولة.';
+            } elseif (str_contains(strtolower($errorMessage), 'circuit breaker active')) {
+                $errorMessage = 'تم إيقاف الاتصال بعلي إكسبريس مؤقتاً كإجراء حماية بعد تجاوز حد الاستدعاءات. يرجى الانتظار قليلاً ثم إعادة المحاولة.';
+            }
+
             return response()->json([
                 'success' => false,
                 'message' => 'فشلت المزامنة: '.$errorMessage,
