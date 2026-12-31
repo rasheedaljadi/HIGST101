@@ -2,7 +2,7 @@
     class="w-full max-w-full overflow-hidden md:hidden"
     v-if="isMediaLoading"
 >
-    <div class="shimmer aspect-[5/4] max-h-screen w-full bg-zinc-200"></div>
+    <div class="shimmer aspect-square max-h-screen w-full bg-zinc-200"></div>
 </div>
 
 <div
@@ -52,7 +52,7 @@
 
                     <template v-else>
                         <img
-                            class="aspect-[5/4] object-contain max-h-full w-full max-w-full select-none transition-transform duration-300 ease-in-out bg-white dark:bg-gray-800 rounded-xl"
+                            class="aspect-square object-contain max-h-full w-full max-w-full select-none transition-transform duration-300 ease-in-out bg-white dark:bg-gray-800 rounded-xl"
                             :src="media.large_image_url"
                             :alt="media.large_image_url"
                             v-on:error="$event.target.src = media.original_image_url || media.fallback_url || '{{ bagisto_asset('images/large-product-placeholder.webp', 'shop') }}'"
