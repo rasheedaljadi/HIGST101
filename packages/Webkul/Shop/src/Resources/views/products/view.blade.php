@@ -498,29 +498,29 @@
                                 @endphp
 
                                 @if (! empty($shippingText) || ! empty($returnText))
-                                    <div class="mt-2.5 flex items-center gap-3 text-xs text-gray-600 dark:text-gray-400 flex-wrap">
+                                    <div class="mt-2.5 flex flex-wrap items-center gap-3 text-xs" style="color: #4b5563;">
                                         @if (! empty($shippingText))
-                                            <div class="inline-flex items-center gap-1.5 text-gray-700 dark:text-gray-300">
-                                                <svg class="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <div class="inline-flex items-center gap-1.5" style="color: #374151;">
+                                                <svg class="h-4 w-4 shrink-0" style="color: #059669;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                     <rect x="1" y="3" width="15" height="13"></rect>
                                                     <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
                                                     <circle cx="5.5" cy="18.5" r="2.5"></circle>
                                                     <circle cx="18.5" cy="18.5" r="2.5"></circle>
                                                 </svg>
-                                                <span>{{ app()->getLocale() == 'ar' ? 'التوصيل المتوقع:' : 'Est. Delivery:' }} <strong class="font-semibold text-gray-900 dark:text-white">{{ $shippingText }}</strong></span>
+                                                <span>{{ app()->getLocale() == 'ar' ? 'التوصيل المتوقع:' : 'Est. Delivery:' }} <strong class="font-semibold" style="color: #111827;">{{ $shippingText }}</strong></span>
                                             </div>
                                         @endif
 
                                         @if (! empty($returnText))
                                             @if (! empty($shippingText))
-                                                <span class="text-gray-300 dark:text-gray-600">|</span>
+                                                <span style="color: #d1d5db;">|</span>
                                             @endif
-                                            <div class="inline-flex items-center gap-1.5 text-gray-700 dark:text-gray-300">
-                                                <svg class="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <div class="inline-flex items-center gap-1.5" style="color: #374151;">
+                                                <svg class="h-4 w-4 shrink-0" style="color: #2563eb;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                     <polyline points="1 4 1 10 7 10"></polyline>
                                                     <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
                                                 </svg>
-                                                <span>{{ app()->getLocale() == 'ar' ? 'إرجاع متاح:' : 'Returns:' }} <strong class="font-semibold text-gray-900 dark:text-white">{{ $returnText }}</strong></span>
+                                                <span>{{ app()->getLocale() == 'ar' ? 'إرجاع متاح:' : 'Returns:' }} <strong class="font-semibold" style="color: #111827;">{{ $returnText }}</strong></span>
                                             </div>
                                         @endif
                                     </div>
