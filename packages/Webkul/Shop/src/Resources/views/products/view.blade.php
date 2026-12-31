@@ -118,12 +118,30 @@
                     :is-selected="false"
                 >
                     <div class="container mt-[60px] max-1180:px-5">
-                        <p
-                            class="text-lg text-zinc-500 max-1180:text-sm"
+                        @if (core()->getCurrentLocale()->direction === 'rtl')
+                            <style>
+                                .pdp-desc-rtl,
+                                .pdp-desc-rtl p,
+                                .pdp-desc-rtl div,
+                                .pdp-desc-rtl ul,
+                                .pdp-desc-rtl ol,
+                                .pdp-desc-rtl li,
+                                .pdp-desc-rtl h1,
+                                .pdp-desc-rtl h2,
+                                .pdp-desc-rtl h3,
+                                .pdp-desc-rtl h4 {
+                                    direction: rtl !important;
+                                    text-align: right !important;
+                                }
+                            </style>
+                        @endif
+                        <div
+                            class="text-lg text-zinc-500 max-1180:text-sm {{ core()->getCurrentLocale()->direction === 'rtl' ? 'pdp-desc-rtl' : '' }}"
+                            dir="{{ core()->getCurrentLocale()->direction }}"
                             v-pre
                         >
                             {!! clean_product_description($product->description) !!}
-                        </p>
+                        </div>
                     </div>
                 </x-shop::tabs.item>
 
@@ -225,7 +243,10 @@
             </x-slot>
 
             <x-slot:content class="max-sm:px-0">
-                <div class="mb-5 text-lg text-zinc-500 max-1180:text-sm max-md:mb-1 max-md:px-4 overflow-x-auto max-w-full break-words [&_table]:w-full [&_table]:max-w-full [&_img]:max-w-full [&_img]:h-auto">
+                <div
+                    class="mb-5 text-lg text-zinc-500 max-1180:text-sm max-md:mb-1 max-md:px-4 overflow-x-auto max-w-full break-words [&_table]:w-full [&_table]:max-w-full [&_img]:max-w-full [&_img]:h-auto {{ core()->getCurrentLocale()->direction === 'rtl' ? 'pdp-desc-rtl' : '' }}"
+                    dir="{{ core()->getCurrentLocale()->direction }}"
+                >
                     {!! clean_product_description($product->description) !!}
                 </div>
             </x-slot>
