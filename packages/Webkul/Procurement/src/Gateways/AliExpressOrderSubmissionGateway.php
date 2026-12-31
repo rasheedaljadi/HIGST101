@@ -376,10 +376,50 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
 
                         if ($eRes['ok']) {
                             $eBody = $eRes['body']['aliexpress_ds_freight_query_response'] ?? $eRes['body'] ?? [];
+                            $eCode = (int) data_get($eBody, 'result.code', 200);
+                            $eMsg = (string) data_get($eBody, 'result.msg', '');
+                            $eSuccess = data_get($eBody, 'result.success', true);
                             $eOpts = data_get($eBody, 'result.delivery_options.delivery_option_d_t_o', []);
                             if (isset($eOpts['code']) || isset($eOpts['shipping_fee_cent']) || isset($eOpts['service_name'])) {
                                 $eOpts = [$eOpts];
                             }
+
+                            if ($eCode === 505 || str_contains($eMsg, 'DELIVERY_NOT_AVAILABLE')) {
+                                return new AliExpressOrderPreflight(
+                                    isSuccess: false,
+                                    isDeliverableToDestination: false,
+                                    destinationCountry: $country,
+                                    resolvedSkuAttr: $skuAttrMap[$eSkuId] ?? '',
+                                    errorCode: 'DELIVERY_NOT_AVAILABLE_TO_YOUR_ADDRESS',
+                                    errorMessage: "المنتج رقم ({$eProdId}) — المتغير ({$eSkuId}) — الكمية ({$eQty}) غير قابل للشحن بهذه الكمية إلى عنوان المستودع ({$country}) لدى علي إكسبرس (DELIVERY_NOT_AVAILABLE_TO_YOUR_ADDRESS). يرجى تقليل الكمية أو تقسيم الطلب أو إزالة هذا الصنف من الدفعة ثم إعادة المحاولة.",
+                                    rawDetails: $eBody
+                                );
+                            }
+
+                            if ($eCode === 508 || str_contains($eMsg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
+                                return new AliExpressOrderPreflight(
+                                    isSuccess: false,
+                                    isDeliverableToDestination: false,
+                                    destinationCountry: $country,
+                                    resolvedSkuAttr: $skuAttrMap[$eSkuId] ?? '',
+                                    errorCode: 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT',
+                                    errorMessage: "تم بلوغ حد الاستعلام المؤقت لدى علي إكسبرس للمنتج رقم ({$eProdId}) (DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT). يرجى الانتظار دقيقة واحدة ثم إعادة المحاولة.",
+                                    rawDetails: $eBody
+                                );
+                            }
+
+                            if ($eSuccess === false || empty($eOpts)) {
+                                return new AliExpressOrderPreflight(
+                                    isSuccess: false,
+                                    isDeliverableToDestination: false,
+                                    destinationCountry: $country,
+                                    resolvedSkuAttr: $skuAttrMap[$eSkuId] ?? '',
+                                    errorCode: 'NO_SKU_SPECIFIC_SHIPPING_OPTION',
+                                    errorMessage: "لا تتوفر طريقة شحن للمنتج رقم ({$eProdId}) — المتغير ({$eSkuId}) — الكمية ({$eQty}) إلى ({$country}) لدى علي إكسبرس".($eMsg ? " ({$eMsg})." : '.'),
+                                    rawDetails: $eBody
+                                );
+                            }
+
                             if (is_array($eOpts) && ! empty($eOpts)) {
                                 $eBest = $this->pickBestShippingOption($eOpts, $draft->currencyCode ?: 'USD');
                                 if ($eBest['is_valid'] && ! empty($eBest['service_name'])) {
