@@ -78,6 +78,7 @@ class SyncProductJob implements ShouldQueue
             if (
                 str_contains($err, 'circuit breaker active')
                 || str_contains($err, 'local rate limiter')
+                || str_contains($err, 'maximum 50 calls per minute')
                 || str_contains($err, 'maximum 60 calls per minute')
                 || str_contains($err, 'appapicalllimit')
                 || str_contains($err, 'ban will last')

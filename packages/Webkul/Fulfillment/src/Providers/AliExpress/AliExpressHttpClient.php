@@ -204,9 +204,9 @@ class AliExpressHttpClient extends AliExpressApiClient
         $limitKey = 'rate_limit:aliexpress:'.date('Y-m-d-H-i');
         $calls = (int) Cache::get($limitKey, 0);
 
-        // Limit to 60 calls per minute (1 request/sec on average)
-        if ($calls >= 60) {
-            throw new \RuntimeException('Local rate limiter active: Maximum 60 calls per minute exceeded for AliExpress API');
+        // Limit to 50 calls per minute (keep 10 calls/min as safety margin under AliExpress 60/min cap)
+        if ($calls >= 50) {
+            throw new \RuntimeException('Local rate limiter active: Maximum 50 calls per minute exceeded for AliExpress API');
         }
 
         Cache::put($limitKey, $calls + 1, 60);

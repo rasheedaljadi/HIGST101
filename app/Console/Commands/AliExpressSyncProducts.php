@@ -166,7 +166,7 @@ class AliExpressSyncProducts extends Command
                         $this->error('  ✖ Failed: '.$e->getMessage());
                         $failed++;
                     }
-                    usleep(500000); // 500ms throttle delay
+                    usleep(1200000); // 1.2s throttle delay (max 50 products/min, leaving safety margin)
                 }
             }
         } catch (Throwable $fatal) {

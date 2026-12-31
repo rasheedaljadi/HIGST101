@@ -923,7 +923,7 @@
                         setRowBusy(rowBtn, false);
                         setTimeout(function() {
                             processSequentialSync(ids, index + 1, successCount, failedCount);
-                        }, 100);
+                        }, 2500);
                     });
                 }
 
