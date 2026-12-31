@@ -223,7 +223,7 @@ class ProcurementBatchController extends Controller
                     }
 
                     DB::table('procurement_batch_demands')
-                        ->where('procurement_batch_id', $batch->id)
+                        ->where('batch_id', $batch->id)
                         ->where('procurement_demand_id', $alloc->procurement_demand_id)
                         ->update(['state' => 'released', 'updated_at' => now()]);
 
