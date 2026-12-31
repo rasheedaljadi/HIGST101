@@ -121,11 +121,11 @@
                     <span class="text-sm font-bold text-amber-700 dark:text-amber-400 font-sans" id="bulk-progress-percentage">0%</span>
                 </div>
 
-                <div class="h-3.5 w-full bg-gray-200 dark:bg-gray-850 rounded-full overflow-hidden border border-gray-300/30">
+                <div class="w-full rounded-full overflow-hidden border border-gray-300/30" style="height: 14px; background-color: #e5e7eb;">
                     <div
                         id="bulk-progress-bar"
-                        class="h-3.5 rounded-full transition-all duration-300 ease-out bg-gradient-to-r from-amber-500 to-yellow-600"
-                        style="width: 0%;"
+                        class="rounded-full"
+                        style="width: 0%; height: 100%; background: linear-gradient(90deg, #f59e0b, #ca8a04); transition: width 0.3s ease-out;"
                     ></div>
                 </div>
 
