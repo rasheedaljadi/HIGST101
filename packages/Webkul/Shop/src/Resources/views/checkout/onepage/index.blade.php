@@ -333,6 +333,26 @@
                                 </div>
                             </div>
 
+                            {{-- Return Policy Notice Before Confirming Order --}}
+                            <div
+                                dir="rtl"
+                                class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-right text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                            >
+                                <svg class="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+
+                                <p class="font-medium">
+                                    أغلب المنتجات يتم شحنها من خارج اليمن، لهذا فالإرجاع بدون سبب غير متاح.. لمعرفة المزيد يرجى قراءة
+                                    <a
+                                        href="{{ url('/page/terms-of-use') }}"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="font-bold underline decoration-amber-600/70 underline-offset-2 hover:text-amber-950 dark:hover:text-amber-100"
+                                    >سياسة الإرجاع</a>.
+                                </p>
+                            </div>
+
                             {{-- Step 2 Submission Actions --}}
                             <div class="flex items-center gap-4 pt-4">
                                 <button

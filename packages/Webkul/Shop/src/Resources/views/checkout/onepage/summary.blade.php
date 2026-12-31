@@ -257,6 +257,26 @@
 
     {!! view_render_event('bagisto.shop.checkout.onepage.summary.grand_total.after') !!}
 
+    <!-- International Shipping & Return Policy Notice -->
+    <div
+        dir="rtl"
+        class="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-right text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+    >
+        <svg class="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+
+        <p class="font-medium">
+            أغلب المنتجات يتم شحنها من خارج اليمن، لهذا فالإرجاع بدون سبب غير متاح.. لمعرفة المزيد يرجى قراءة
+            <a
+                href="{{ url('/page/terms-of-use') }}"
+                target="_blank"
+                rel="noopener"
+                class="font-bold underline decoration-amber-600/70 underline-offset-2 hover:text-amber-950 dark:hover:text-amber-100"
+            >سياسة الإرجاع</a>.
+        </p>
+    </div>
+
     <!-- HIGEST Guarantee & Trust Badges -->
     <div class="mt-6 border-t border-gray-100 pt-5 grid grid-cols-3 gap-2 text-center text-xs text-zinc-600 font-medium">
         <div class="flex flex-col items-center gap-1.5 p-2 rounded-xl bg-gray-50/80 border border-gray-100/80 transition-all hover:bg-white hover:shadow-sm">
