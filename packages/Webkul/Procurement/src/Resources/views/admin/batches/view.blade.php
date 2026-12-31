@@ -316,17 +316,21 @@
                                             @endif
                                             @if (! $hasLiveAliExpressOrder && in_array($batch->state, ['ready_for_review', 'approved', 'partially_submitted', 'exception']) && bouncer()->hasPermission('dropshipping.procurement_v2.batch_approve'))
                                                 <td class="p-2.5 text-center whitespace-nowrap">
-                                                    <form action="{{ route('admin.procurement.batches.remove_item', ['batch' => $batch->id, 'item' => $item->id]) }}" method="POST" class="inline" onsubmit="return confirm('هل أنت متأكد من إزالة هذا المنتج وإعادته إلى احتياجات الشراء؟')">
-                                                        @csrf
-                                                        <button
-                                                            type="submit"
-                                                            class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-all shadow-sm"
-                                                            style="{{ $itemHasProblem ? 'background-color: #dc2626; color: #ffffff; border: 1px solid #b91c1c; cursor: pointer;' : 'background-color: #ffffff; color: #b91c1c; border: 1px solid #fca5a5; cursor: pointer;' }}"
-                                                            title="إزالة هذا المنتج فقط وإعادته إلى احتياجات الشراء"
-                                                        >
-                                                            <span>إزالة المنتج</span>
-                                                        </button>
-                                                    </form>
+                                                    @if ($itemHasProblem)
+                                                        <form action="{{ route('admin.procurement.batches.remove_item', ['batch' => $batch->id, 'item' => $item->id]) }}" method="POST" class="inline" onsubmit="return confirm('هل أنت متأكد من إزالة هذا المنتج المتعثر وإعادته إلى احتياجات الشراء؟')">
+                                                            @csrf
+                                                            <button
+                                                                type="submit"
+                                                                class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-all shadow-sm"
+                                                                style="background-color: #dc2626; color: #ffffff; border: 1px solid #b91c1c; cursor: pointer;"
+                                                                title="إزالة هذا المنتج فقط وإعادته إلى احتياجات الشراء"
+                                                            >
+                                                                <span>إزالة المنتج</span>
+                                                            </button>
+                                                        </form>
+                                                    @else
+                                                        <span class="text-xs text-gray-400">—</span>
+                                                    @endif
                                                 </td>
                                             @endif
                                         </tr>
