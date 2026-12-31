@@ -177,6 +177,7 @@ return [
                 ],
 
                 'edit' => [
+                    'edit-address' => 'Edit Address',
                     'city' => 'City',
                     'company-name' => 'Company Name',
                     'country' => 'Country',

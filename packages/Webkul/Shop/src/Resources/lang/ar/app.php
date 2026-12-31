@@ -177,6 +177,7 @@ return [
                 ],
 
                 'edit' => [
+                    'edit-address' => 'تعديل العنوان',
                     'city' => 'المدينة',
                     'company-name' => 'اسم الشركة',
                     'country' => 'الدولة',
