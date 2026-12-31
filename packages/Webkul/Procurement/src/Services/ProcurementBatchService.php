@@ -509,6 +509,7 @@ class ProcurementBatchService
 
                                 $batch->update([
                                     'state' => ProcurementBatch::STATE_EXCEPTION,
+                                    'rejection_reason' => "تجاوز حد فرق التكلفة لأمر الشراء {$spo->purchase_order_number} (الفرق: {$varianceAmount} USD)",
                                 ]);
 
                                 ProcurementAuditLog::create([
@@ -545,11 +546,12 @@ class ProcurementBatchService
                 // 2. Preflight Check (Live Stock & Deliverability)
                 $preflight = $submitService->preflightSupplierPurchaseOrder($spo->id);
                 if (! $preflight->isSuccess || ! $preflight->isDeliverableToDestination) {
+                    $errReason = $preflight->errorMessage ?: 'أمر الشراء غير مؤهل للإرسال إلى المورد';
                     $batch->update([
                         'state' => ProcurementBatch::STATE_EXCEPTION,
+                        'rejection_reason' => "أمر الشراء {$spo->purchase_order_number}: {$errReason}",
                     ]);
 
-                    $errReason = $preflight->errorMessage ?: 'أمر الشراء غير مؤهل للإرسال إلى المورد';
                     throw new DomainException(
                         "لا يمكن اعتماد الدفعة: أمر الشراء {$spo->purchase_order_number} غير مؤهل للإرسال إلى علي إكسبرس ({$errReason})."
                     );

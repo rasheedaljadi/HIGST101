@@ -109,7 +109,7 @@ class ProcurementEligibilityService
             ];
         }
 
-        $supplierProductId = (string) ($import?->aliexpress_product_id ?? $offer?->source_sku_id ?? 'ae_prod_'.$parentProductId);
+        $supplierProductId = (string) ($import?->aliexpress_product_id ?? '');
 
         $payload = $import?->payload_snapshot ?? [];
 
