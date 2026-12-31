@@ -66,6 +66,7 @@ class OrderCreatedListener
             DeliveryAssignment::updateOrCreate(
                 ['order_id' => $order->id],
                 [
+                    'idempotency_key' => 'DELIVERY-ORDER-'.$order->id,
                     'delivery_type' => $deliveryType,
                     'delivery_point_id' => $deliveryPointId,
                     'customer_address_snapshot' => $customerAddressSnapshot,

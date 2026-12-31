@@ -416,7 +416,7 @@ class OrderItemModificationService
             $extAllCancelledOrFailed = $extItems->isNotEmpty() && $extItems->every(function ($extItem) {
                 $ext = $extItem->platformOrder;
 
-                return $ext && in_array($ext->status, [
+                return $ext && in_array($ext->normalized_status, [
                     ExternalPlatformOrder::STATUS_CANCELLED,
                     ExternalPlatformOrder::STATUS_SUBMISSION_FAILED,
                     ExternalPlatformOrder::STATUS_SUBMISSION_EXCEPTION,
@@ -532,7 +532,7 @@ class OrderItemModificationService
 
     protected function shouldRefundToWallet(Order $order): bool
     {
-        if (! $order->customer_id) {
+        if (! $order->customer_id || (float) $order->base_grand_total_invoiced <= 0) {
             return false;
         }
 

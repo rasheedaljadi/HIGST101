@@ -101,6 +101,8 @@ class ProcurementDemandDataGrid extends DataGrid
             $queryBuilder->where('procurement_demands.state', $state);
         }
 
+        $this->addFilter('product_name', 'order_items.name');
+
         return $queryBuilder;
     }
 
