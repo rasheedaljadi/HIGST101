@@ -90,11 +90,12 @@ class NotificationController extends Controller
             $category = 'finance';
             $topupId = $notification->entity_id ?? $notification->id;
             $topup = class_exists(WalletTopUp::class) && $notification->entity_id
-                ? WalletTopUp::with('customer')->find($notification->entity_id)
+                ? WalletTopUp::with('wallet.customer')->find($notification->entity_id)
                 : null;
 
             $amountStr = $topup ? core()->formatBasePrice($topup->amount) : '';
-            $customerName = $topup?->customer ? ($topup->customer->first_name.' '.$topup->customer->last_name) : 'العميل';
+            $customer = $topup?->wallet?->customer;
+            $customerName = $customer ? ($customer->first_name.' '.$customer->last_name) : 'العميل';
 
             $displayTitle = 'طلب شحن محفظة #'.$topupId.($amountStr ? ' ('.$amountStr.')' : '');
             $displayMessage = 'العميل: '.$customerName.' | بانتظار المراجعة والاعتماد';

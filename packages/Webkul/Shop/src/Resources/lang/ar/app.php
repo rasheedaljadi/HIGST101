@@ -129,6 +129,7 @@ return [
                     'female' => 'أنثى',
                     'first-name' => 'الاسم الأول',
                     'gender' => 'النوع',
+                    'select-gender' => 'اختر النوع',
                     'last-name' => 'اسم العائلة',
                     'male' => 'ذكر',
                     'new-password' => 'كلمة المرور الجديدة',

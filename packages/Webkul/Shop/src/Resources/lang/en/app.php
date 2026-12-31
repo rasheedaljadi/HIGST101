@@ -129,6 +129,7 @@ return [
                     'female' => 'Female',
                     'first-name' => 'First Name',
                     'gender' => 'Gender',
+                    'select-gender' => 'Select Gender',
                     'last-name' => 'Last Name',
                     'male' => 'Male',
                     'new-password' => 'New Password',
