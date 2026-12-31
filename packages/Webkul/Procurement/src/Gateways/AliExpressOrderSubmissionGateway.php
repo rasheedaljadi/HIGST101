@@ -317,7 +317,7 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                     destinationCountry: $country,
                     resolvedSkuAttr: $resolvedSkuAttr,
                     errorCode: 'NO_SKU_SPECIFIC_SHIPPING_OPTION',
-                    errorMessage: "No live shipping options available specifically for SKU ID {$skuId} to {$country}.",
+                    errorMessage: "لا تتوفر حالياً خيارات شحن مباشرة من علي إكسبرس للمتغير ({$skuId}) إلى ({$country}). يرجى تقليل الكمية أو إزالة هذا المنتج من الدفعة ثم إعادة المحاولة.",
                     rawDetails: $body
                 );
             }

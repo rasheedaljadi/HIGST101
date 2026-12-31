@@ -62,6 +62,17 @@
             if (! empty($batch->rejection_reason) && ! in_array($batch->rejection_reason, $reasons, true)) {
                 array_unshift($reasons, $batch->rejection_reason);
             }
+            $reasons = array_map(function ($r) {
+                $r = (string) $r;
+                if (preg_match('/No live shipping options available specifically for SKU ID\s+([A-Za-z0-9_-]+)\s+to\s+([A-Z]{2})/i', $r, $m)) {
+                    return "لا تتوفر حالياً خيارات شحن مباشرة من علي إكسبرس للمتغير ({$m[1]}) إلى ({$m[2]}). يرجى تقليل الكمية أو إزالة هذا المنتج من الدفعة ثم إعادة المحاولة.";
+                }
+                if (str_contains($r, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
+                    return 'تم بلوغ حد الاستعلام المؤقت لدى علي إكسبرس لهذا المنتج. يرجى الانتظار دقيقة واحدة ثم إعادة المحاولة.';
+                }
+
+                return $r;
+            }, $reasons);
             $allReasonsText = implode("\n", $reasons);
         @endphp
 
