@@ -18,11 +18,12 @@ class SyncProductJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     /**
-     * The number of times the job may be attempted.
+     * Allow multiple queue releases for rate-limit/circuit-breaker delays.
+     * Real unhandled errors are capped by $maxExceptions and retryUntil().
      *
      * @var int
      */
-    public $tries = 2;
+    public $tries = 0;
 
     /**
      * The number of seconds to wait before retrying the job.
@@ -36,7 +37,15 @@ class SyncProductJob implements ShouldQueue
      *
      * @var int
      */
-    public $maxExceptions = 1;
+    public $maxExceptions = 2;
+
+    /**
+     * Determine the time at which the job should timeout.
+     */
+    public function retryUntil(): \DateTime
+    {
+        return now()->addHours(2);
+    }
 
     /**
      * Create a new job instance.

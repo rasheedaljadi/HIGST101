@@ -150,8 +150,8 @@ class AliExpressSyncProducts extends Command
                 }
 
                 if ($queue) {
-                    // Stagger job execution by 2 seconds per item to avoid rate limit spikes
-                    $delaySeconds = $index * 2;
+                    // Stagger job execution by 5 seconds per item to stay safely under AliExpress 60 calls/min limit
+                    $delaySeconds = $index * 5;
                     SyncProductJob::dispatch($import)->delay(now()->addSeconds($delaySeconds));
                     $this->info("  ✓ Dispatched SyncProductJob for AliExpress ID: {$import->aliexpress_product_id} (Local ID: {$import->product_id}) [Delay: +{$delaySeconds}s]");
                     $success++;
