@@ -53,17 +53,19 @@
 
         @php
             $hasVarianceSpo = $batch->supplierOrders->contains('state', 'cost_variance_review');
+            $lastHaltLog = \Webkul\Procurement\Models\ProcurementAuditLog::where('auditable_type', \Webkul\Procurement\Models\ProcurementBatch::class)
+                ->where('auditable_id', $batch->id)
+                ->whereIn('action', ['batch_preflight_halted', 'batch_submission_failed'])
+                ->latest('id')
+                ->first();
+            $reasons = $lastHaltLog?->details['reasons'] ?? [];
+            if (! empty($batch->rejection_reason) && ! in_array($batch->rejection_reason, $reasons, true)) {
+                array_unshift($reasons, $batch->rejection_reason);
+            }
+            $allReasonsText = implode("\n", $reasons);
         @endphp
 
-        @if ($batch->state === 'exception')
-            @php
-                $lastHaltLog = \Webkul\Procurement\Models\ProcurementAuditLog::where('auditable_type', \Webkul\Procurement\Models\ProcurementBatch::class)
-                    ->where('auditable_id', $batch->id)
-                    ->whereIn('action', ['batch_preflight_halted', 'batch_submission_failed'])
-                    ->latest('id')
-                    ->first();
-                $reasons = $lastHaltLog?->details['reasons'] ?? [];
-            @endphp
+        @if ($batch->state === 'exception' || ! empty($batch->rejection_reason))
             <div class="bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 rounded-xl p-5 shadow-sm flex flex-col gap-3">
                 <div class="flex items-start gap-3">
                     <span class="text-2xl">🛑</span>
@@ -79,7 +81,7 @@
                             </ul>
                         @endif
                         <p class="text-xs text-rose-600 dark:text-rose-400 mt-2">
-                            💡 يمكنك النقر على زر <strong>(إزالة من الدفعة)</strong> بجانب أمر المورد المتعثر أدناه لإعادته إلى احتياجات الشراء، ثم إرسال باقي الدفعة السليمة فوراً.
+                            💡 يمكنك النقر على زر <strong>(إزالة المنتج)</strong> بجانب الصنف المتعثر في الجدول أدناه لإعادته إلى احتياجات الشراء، ثم اعتماد وإرسال باقي الدفعة فوراً.
                         </p>
                     </div>
                 </div>
@@ -205,6 +207,9 @@
                                             <th class="p-2.5 ltr:text-right rtl:text-left">{{ trans('procurement::app.datagrid.shipping-fee') }}</th>
                                             <th class="p-2.5 ltr:text-right rtl:text-left">{{ trans('procurement::app.datagrid.total-cost-with-shipping') }}</th>
                                         @endif
+                                        @if (! $hasLiveAliExpressOrder && in_array($batch->state, ['ready_for_review', 'approved', 'partially_submitted', 'exception']) && bouncer()->hasPermission('dropshipping.procurement_v2.batch_approve'))
+                                            <th class="p-2.5 text-center">إجراء</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
@@ -224,16 +229,42 @@
                                             $shippingFee = ($isChoice || ! $import) ? 0.0 : (float) ($import->base_shipping_cost ?? 0.0);
                                             $itemCost = (float) ($item->qty_ordered * $item->expected_unit_cost);
                                             $itemGrandTotal = $itemCost + $shippingFee;
+
+                                            $itemHasProblem = false;
+                                            $itemProblemReason = null;
+                                            if (! empty($allReasonsText)) {
+                                                $skuMatch = ! empty($item->supplier_sku_id) && str_contains($allReasonsText, (string) $item->supplier_sku_id);
+                                                $prodMatch = ! empty($item->supplier_product_id) && str_contains($allReasonsText, (string) $item->supplier_product_id) && str_contains($allReasonsText, 'DELIVERY_NOT_AVAILABLE');
+                                                if ($skuMatch || $prodMatch) {
+                                                    $itemHasProblem = true;
+                                                    foreach ($reasons as $r) {
+                                                        if ((! empty($item->supplier_sku_id) && str_contains($r, (string) $item->supplier_sku_id)) || (! empty($item->supplier_product_id) && str_contains($r, (string) $item->supplier_product_id))) {
+                                                            $itemProblemReason = $r;
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         @endphp
-                                        <tr>
+                                        <tr class="{{ $itemHasProblem ? 'bg-rose-50/80 dark:bg-rose-950/30' : '' }}">
                                             <td class="p-2.5">
                                                 <div class="flex items-center gap-1.5 flex-wrap">
                                                     <span class="font-semibold text-gray-900 dark:text-white">{{ $item->product?->name ?: $item->supplier_product_id }}</span>
                                                     @if ($isChoice)
                                                         <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shadow-sm" title="منتج Choice - شحن مجاني">Choice</span>
                                                     @endif
+                                                    @if ($itemHasProblem)
+                                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200 border border-rose-300 dark:border-rose-700">
+                                                            ⚠️ سبب تعثر الإرسال
+                                                        </span>
+                                                    @endif
                                                 </div>
                                                 <div class="font-mono text-gray-500">{{ $item->supplier_sku_id }}</div>
+                                                @if ($itemHasProblem && $itemProblemReason)
+                                                    <div class="mt-1.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-100/70 dark:bg-rose-950/50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800 dark:text-rose-200 leading-relaxed">
+                                                        {{ $itemProblemReason }}
+                                                    </div>
+                                                @endif
                                             </td>
                                             <td class="p-2.5 text-center font-bold">{{ $item->qty_ordered }}</td>
                                             <td class="p-2.5 text-center">
@@ -264,6 +295,20 @@
                                                 </td>
                                                 <td class="p-2.5 ltr:text-right rtl:text-left font-bold text-gray-900 dark:text-white font-mono">
                                                     ${{ number_format($itemGrandTotal, 2) }}
+                                                </td>
+                                            @endif
+                                            @if (! $hasLiveAliExpressOrder && in_array($batch->state, ['ready_for_review', 'approved', 'partially_submitted', 'exception']) && bouncer()->hasPermission('dropshipping.procurement_v2.batch_approve'))
+                                                <td class="p-2.5 text-center whitespace-nowrap">
+                                                    <form action="{{ route('admin.procurement.batches.remove_item', ['batch' => $batch->id, 'item' => $item->id]) }}" method="POST" class="inline" onsubmit="return confirm('هل أنت متأكد من إزالة هذا المنتج وإعادته إلى احتياجات الشراء؟')">
+                                                        @csrf
+                                                        <button
+                                                            type="submit"
+                                                            class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all border {{ $itemHasProblem ? 'bg-rose-600 text-white border-rose-700 hover:bg-rose-700 shadow-sm' : 'bg-white text-rose-600 border-rose-300 hover:bg-rose-50 dark:bg-gray-800 dark:text-rose-300 dark:border-rose-800' }}"
+                                                            title="إزالة هذا المنتج فقط وإعادته إلى احتياجات الشراء"
+                                                        >
+                                                            <span>إزالة المنتج</span>
+                                                        </button>
+                                                    </form>
                                                 </td>
                                             @endif
                                         </tr>

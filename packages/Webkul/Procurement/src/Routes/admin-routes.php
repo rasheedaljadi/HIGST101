@@ -27,6 +27,7 @@ Route::group(['middleware' => ['web', 'admin', NoCacheMiddleware::class], 'prefi
         Route::post('batches/reject/{id}', [ProcurementBatchController::class, 'reject'])->name('admin.procurement.batches.reject');
         Route::post('batches/submit/{id}', [ProcurementBatchController::class, 'submit'])->name('admin.procurement.batches.submit');
         Route::post('batches/{batch}/remove-order/{spo}', [ProcurementBatchController::class, 'removeSupplierOrder'])->name('admin.procurement.batches.remove_supplier_order');
+        Route::post('batches/{batch}/remove-item/{item}', [ProcurementBatchController::class, 'removeItem'])->name('admin.procurement.batches.remove_item');
 
         // 3. Supplier POs
         Route::get('supplier-orders', [SupplierOrderController::class, 'index'])->name('admin.procurement.supplier_orders.index');

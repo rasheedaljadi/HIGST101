@@ -200,6 +200,7 @@ return [
         'cancelled' => 'Cancelled',
         'internal_stock_exception' => 'Internal Stock Deficit',
         'supplier_exception' => 'Supplier Exception',
+        'exception' => 'Exception / Needs Review',
         'draft' => 'Draft',
         'collecting' => 'Collecting',
         'ready_for_review' => 'Ready for Review',

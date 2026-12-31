@@ -200,6 +200,7 @@ return [
         'cancelled' => 'ملغي',
         'internal_stock_exception' => 'عجز مخزون داخلي',
         'supplier_exception' => 'استثناء مورد',
+        'exception' => 'استثناء / يتطلب مراجعة',
         'draft' => 'مسودة',
         'collecting' => 'قيد التجميع',
         'ready_for_review' => 'بانتظار المراجعة',

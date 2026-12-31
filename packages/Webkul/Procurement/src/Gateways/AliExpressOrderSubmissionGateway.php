@@ -361,6 +361,9 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                     }
 
                     try {
+                        // Gentle pacing to avoid AliExpress 508 DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT
+                        usleep(600000);
+
                         $eFreightSkuId = $skuIdMap[$eSkuId] ?? $eSkuId;
                         $eRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, [
                             'queryDeliveryReq' => [
