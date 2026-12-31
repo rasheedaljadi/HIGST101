@@ -136,7 +136,7 @@ return [
     [
         'key' => 'dropshipping',
         'name' => 'admin::app.components.layouts.sidebar.dropshipping',
-        'route' => config('dropshipping.admin_v2', true) ? 'admin.dropshipping.fulfillment.index' : 'admin.dropshipping.imports.index',
+        'route' => config('dropshipping.admin_v2', true) ? 'admin.dropshipping.import.index' : 'admin.dropshipping.imports.index',
         'sort' => 4,
         'icon' => 'icon-store',
     ], [
@@ -144,12 +144,6 @@ return [
         'name' => 'admin::app.components.layouts.sidebar.dropshipping-imports',
         'route' => config('dropshipping.admin_v2', true) ? 'admin.dropshipping.import.index' : 'admin.dropshipping.imports.index',
         'sort' => 1,
-        'icon' => '',
-    ], [
-        'key' => 'dropshipping.fulfillment',
-        'name' => 'admin::app.components.layouts.sidebar.dropshipping-fulfillment',
-        'route' => 'admin.dropshipping.fulfillment.index',
-        'sort' => 2,
         'icon' => '',
     ], [
         'key' => 'dropshipping.api-keys',

@@ -49,6 +49,10 @@ class FulfillmentController extends Controller
             abort(403, 'Fulfillment Admin UI is disabled.');
         }
 
+        if (! request()->ajax() && config('procurement.v2_enabled', true)) {
+            return redirect()->route('admin.procurement.demands.index');
+        }
+
         if (request()->ajax()) {
             if (request()->query('grid') === 'approvals') {
                 return datagrid(FulfillmentApprovalRequestDataGrid::class)->process();

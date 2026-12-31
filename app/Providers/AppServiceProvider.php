@@ -203,14 +203,6 @@ class AppServiceProvider extends ServiceProvider
         ];
 
         $menu[] = [
-            'key' => 'dropshipping.fulfillment',
-            'name' => 'admin::app.components.layouts.sidebar.dropshipping-fulfillment',
-            'route' => 'admin.dropshipping.fulfillment.index',
-            'sort' => 2,
-            'icon' => '',
-        ];
-
-        $menu[] = [
             'key' => 'dropshipping.keys',
             'name' => 'إدارة المفاتيح',
             'route' => 'admin.dropshipping.keys.index',
