@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Spatie\ResponseCache\Facades\ResponseCache;
 use Throwable;
@@ -221,7 +222,7 @@ class AliExpressSyncController extends Controller
         }
 
         $run = SyncRun::create([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'provider' => 'aliexpress',
             'status' => 'RUNNING',
             'lock_owner' => gethostname() ?: 'web',
