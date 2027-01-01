@@ -68,7 +68,7 @@
                     return "لا تتوفر حالياً خيارات شحن مباشرة من علي إكسبرس للمتغير ({$m[1]}) إلى ({$m[2]}). يرجى تقليل الكمية أو إزالة هذا المنتج من الدفعة ثم إعادة المحاولة.";
                 }
                 if (str_contains($r, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
-                    return 'تم بلوغ حد الاستعلام المؤقت لدى علي إكسبرس لهذا المنتج. يرجى الانتظار دقيقة واحدة ثم إعادة المحاولة.';
+                    return 'تهدئة مؤقتة من علي إكسبرس (508) — اضغط إعادة المحاولة؛ الأصناف التي اجتازت الفحص محفوظة ولن يُعاد فحصها خلال آخر 10 دقائق.';
                 }
                 if (str_contains($r, 'BLACKLIST_BUYER_IN_LIST')) {
                     return 'حظر هذا المتجر حساب المشتري على علي إكسبرس (BLACKLIST_BUYER_IN_LIST). يرجى إزالة منتجات هذا المتجر من الدفعة أو استبدالها من مورد آخر.';
@@ -77,26 +77,34 @@
                 return $r;
             }, $reasons);
             $allReasonsText = implode("\n", $reasons);
+            $isTransient508Only = ! empty($reasons)
+                && collect($reasons)->every(fn ($msg) => str_contains($msg, '(508)') || str_contains($msg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT'));
         @endphp
 
         @if ($batch->state === 'exception' || ! empty($batch->rejection_reason))
-            <div class="bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 rounded-xl p-5 shadow-sm flex flex-col gap-3">
+            <div class="rounded-xl p-5 shadow-sm flex flex-col gap-3 border {{ $isTransient508Only ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700' : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700' }}">
                 <div class="flex items-start gap-3">
-                    <span class="text-2xl">🛑</span>
+                    <span class="text-2xl">{{ $isTransient508Only ? '⏳' : '🛑' }}</span>
                     <div class="flex-1">
-                        <h3 class="text-base font-bold text-rose-900 dark:text-rose-200">
-                            تعذر إرسال الدفعة لوجود تعثر في الفحص المسبق (تم إيقاف الإرسال بالكامل لحماية الطلب)
+                        <h3 class="text-base font-bold {{ $isTransient508Only ? 'text-amber-900 dark:text-amber-200' : 'text-rose-900 dark:text-rose-200' }}">
+                            {{ $isTransient508Only ? 'توقف مؤقت بسبب تهدئة علي إكسبرس (الأصناف سليمة)' : 'تعذر إرسال الدفعة لوجود تعثر في الفحص المسبق (تم إيقاف الإرسال بالكامل لحماية الطلب)' }}
                         </h3>
                         @if (! empty($reasons))
-                            <ul class="text-sm text-rose-700 dark:text-rose-300 mt-2 list-disc list-inside space-y-1 font-medium">
+                            <ul class="text-sm {{ $isTransient508Only ? 'text-amber-800 dark:text-amber-300' : 'text-rose-700 dark:text-rose-300' }} mt-2 list-disc list-inside space-y-1 font-medium">
                                 @foreach ($reasons as $reason)
                                     <li>{{ $reason }}</li>
                                 @endforeach
                             </ul>
                         @endif
-                        <p class="text-xs text-rose-600 dark:text-rose-400 mt-2">
-                            💡 يمكنك النقر على زر <strong>(إزالة المنتج)</strong> بجانب الصنف المتعثر في الجدول أدناه لإعادته إلى احتياجات الشراء، ثم اعتماد وإرسال باقي الدفعة فوراً.
-                        </p>
+                        @if ($isTransient508Only)
+                            <p class="text-xs text-amber-700 dark:text-amber-400 mt-2">
+                                💡 لا تقم بإزالة أي منتج — فقط أعد النقر على <strong>(اعتماد الدفعة)</strong> أو <strong>(إرسال إلى علي إكسبرس)</strong>، ولن يُعاد فحص الأصناف التي اجتازت الفحص بالفعل.
+                            </p>
+                        @else
+                            <p class="text-xs text-rose-600 dark:text-rose-400 mt-2">
+                                💡 يمكنك النقر على زر <strong>(إزالة المنتج)</strong> بجانب الصنف المتعثر في الجدول أدناه لإعادته إلى احتياجات الشراء، ثم اعتماد وإرسال باقي الدفعة فوراً.
+                            </p>
+                        @endif
                     </div>
                 </div>
             </div>

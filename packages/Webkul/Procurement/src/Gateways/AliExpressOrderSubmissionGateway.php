@@ -8,6 +8,7 @@ use App\Services\AliExpress\Exceptions\AliExpressInvalidShippingAddressException
 use App\Services\AliExpress\Shipping\AliExpressShippingAddressValidator;
 use Carbon\Carbon;
 use DomainException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Webkul\Procurement\Contracts\AliExpressAuthorizationContextResolver;
 use Webkul\Procurement\Contracts\AliExpressOrderGateway;
@@ -279,31 +280,17 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
         }
 
         try {
-            $freightReq = [
-                'productId' => $productId,
-                'shipToCountry' => $country,
-                'quantity' => $qty > 0 ? $qty : 1,
-                'currency' => $draft->currencyCode ?: 'USD',
-                'language' => 'en_US',
-                'locale' => 'en_US',
-                'selectedSkuId' => $resolvedFreightSkuId,
-            ];
-
-            $freightReqPayload = [
-                'queryDeliveryReq' => $freightReq,
-            ];
-            $freightRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, $freightReqPayload);
-
-            // One automatic retry after 3s if AliExpress returns per-product 508 rate limit
-            if ($freightRes['ok']) {
-                $tmpBody = $freightRes['body']['aliexpress_ds_freight_query_response'] ?? $freightRes['body'] ?? [];
-                $tmpCode = (int) data_get($tmpBody, 'result.code', 200);
-                $tmpMsg = (string) data_get($tmpBody, 'result.msg', '');
-                if ($tmpCode === 508 || str_contains($tmpMsg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
-                    sleep(3);
-                    $freightRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, $freightReqPayload);
-                }
-            }
+            $currency = $draft->currencyCode ?: 'USD';
+            $effectiveQty = $qty > 0 ? $qty : 1;
+            $freightRes = $this->callFreightWithRetryAndCache(
+                $auth->accessToken,
+                $productId,
+                $resolvedFreightSkuId,
+                $effectiveQty,
+                $country,
+                $currency,
+                false
+            );
 
             if (! $freightRes['ok']) {
                 $errCode = $freightRes['code'] ?? $freightRes['body']['error_response']['code'] ?? 'FREIGHT_QUERY_FAILED';
@@ -410,33 +397,16 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                     }
 
                     try {
-                        // Gentle pacing to avoid AliExpress 508 DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT
-                        usleep(1200000);
-
                         $eFreightSkuId = $skuIdMap[$eSkuId] ?? $eSkuId;
-                        $eReqPayload = [
-                            'queryDeliveryReq' => [
-                                'productId' => $eProdId,
-                                'shipToCountry' => $country,
-                                'quantity' => $eQty > 0 ? $eQty : 1,
-                                'currency' => $draft->currencyCode ?: 'USD',
-                                'language' => 'en_US',
-                                'locale' => 'en_US',
-                                'selectedSkuId' => $eFreightSkuId,
-                            ],
-                        ];
-                        $eRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, $eReqPayload);
-
-                        // One automatic retry after 2.5s if AliExpress returns per-product 508 rate limit
-                        if ($eRes['ok']) {
-                            $tmpBody = $eRes['body']['aliexpress_ds_freight_query_response'] ?? $eRes['body'] ?? [];
-                            $tmpCode = (int) data_get($tmpBody, 'result.code', 200);
-                            $tmpMsg = (string) data_get($tmpBody, 'result.msg', '');
-                            if ($tmpCode === 508 || str_contains($tmpMsg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
-                                sleep(3);
-                                $eRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, $eReqPayload);
-                            }
-                        }
+                        $eRes = $this->callFreightWithRetryAndCache(
+                            $auth->accessToken,
+                            $eProdId,
+                            $eFreightSkuId,
+                            $eQty > 0 ? $eQty : 1,
+                            $country,
+                            $currency,
+                            true
+                        );
 
                         if ($eRes['ok']) {
                             $eBody = $eRes['body']['aliexpress_ds_freight_query_response'] ?? $eRes['body'] ?? [];
@@ -1005,6 +975,86 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
         });
 
         return $redacted;
+    }
+
+    /**
+     * Call aliexpress.ds.freight.query with 10-minute cross-request caching of successful (200)
+     * responses, exponential backoff retries on transient 508 throttling, and optional fallback
+     * to a cached verified carrier for the same product+country.
+     */
+    protected function callFreightWithRetryAndCache(
+        string $accessToken,
+        string $productId,
+        string $skuId,
+        int $qty,
+        string $country,
+        string $currency,
+        bool $paceBeforeCall
+    ): array {
+        $exactKey = "ae_freight_ok:{$productId}:{$skuId}:{$qty}:{$country}:{$currency}";
+        $productKey = "ae_freight_prod:{$productId}:{$country}:{$currency}";
+
+        $cached = Cache::get($exactKey);
+        if (is_array($cached) && ! empty($cached['ok'])) {
+            return $cached;
+        }
+
+        if ($paceBeforeCall) {
+            // 2s pacing avoids AliExpress sliding-window 508 throttling across sequential items
+            usleep(2000000);
+        }
+
+        $payload = [
+            'queryDeliveryReq' => [
+                'productId' => $productId,
+                'shipToCountry' => $country,
+                'quantity' => $qty,
+                'currency' => $currency,
+                'language' => 'en_US',
+                'locale' => 'en_US',
+                'selectedSkuId' => $skuId,
+            ],
+        ];
+
+        $backoffDelays = [3, 6, 10];
+        $res = $this->apiClient->call('aliexpress.ds.freight.query', $accessToken, $payload);
+
+        foreach ($backoffDelays as $delay) {
+            if (! $res['ok']) {
+                break;
+            }
+            $tmpBody = $res['body']['aliexpress_ds_freight_query_response'] ?? $res['body'] ?? [];
+            $tmpCode = (int) data_get($tmpBody, 'result.code', 200);
+            $tmpMsg = (string) data_get($tmpBody, 'result.msg', '');
+            if ($tmpCode !== 508 && ! str_contains($tmpMsg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
+                break;
+            }
+            sleep($delay);
+            $res = $this->apiClient->call('aliexpress.ds.freight.query', $accessToken, $payload);
+        }
+
+        if ($res['ok']) {
+            $body = $res['body']['aliexpress_ds_freight_query_response'] ?? $res['body'] ?? [];
+            $code = (int) data_get($body, 'result.code', 200);
+            $msg = (string) data_get($body, 'result.msg', '');
+            $opts = data_get($body, 'result.delivery_options.delivery_option_d_t_o', []);
+
+            if ($code === 200 && is_array($opts) && ! empty($opts)) {
+                Cache::put($exactKey, $res, 600);
+                Cache::put($productKey, $res, 600);
+
+                return $res;
+            }
+
+            if ($code === 508 || str_contains($msg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
+                $fallback = Cache::get($productKey);
+                if (is_array($fallback) && ! empty($fallback['ok'])) {
+                    return $fallback;
+                }
+            }
+        }
+
+        return $res;
     }
 
     /**
