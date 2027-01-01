@@ -21,7 +21,7 @@
 
             <div class="flex items-center gap-3">
                 @if (in_array($batch->state, ['ready_for_review', 'exception']) && bouncer()->hasPermission('dropshipping.procurement_v2.batch_approve'))
-                    <form action="{{ route('admin.procurement.batches.approve', $batch->id) }}" method="POST" class="inline">
+                    <form action="{{ route('admin.procurement.batches.approve', $batch->id) }}" method="POST" class="inline" onsubmit="return startProcProgress(this, 'approve', {{ max(1, $batch->demands->count()) }});">
                         @csrf
                         <button type="submit" class="primary-button bg-emerald-600 hover:bg-emerald-700">
                             {{ trans('procurement::app.batches.approve') }}
@@ -30,7 +30,7 @@
                 @endif
 
                 @if (in_array($batch->state, ['approved', 'partially_submitted', 'exception', 'ready_for_review']) && bouncer()->hasPermission('dropshipping.procurement_v2.submit'))
-                    <form action="{{ route('admin.procurement.batches.submit', $batch->id) }}" method="POST" class="inline">
+                    <form action="{{ route('admin.procurement.batches.submit', $batch->id) }}" method="POST" class="inline" onsubmit="return startProcProgress(this, 'submit', {{ max(1, $batch->demands->count()) }});">
                         @csrf
                         <button type="submit" class="primary-button bg-blue-600 hover:bg-blue-700">
                             {{ trans('procurement::app.batches.submit-to-aliexpress') }}
@@ -184,7 +184,7 @@
                                 @endphp
 
                                 @if (in_array($spo->state, ['draft', 'ready_to_submit', 'supplier_exception', 'cost_variance_review']) && in_array($batch->state, ['approved', 'partially_submitted', 'exception']) && bouncer()->hasPermission('dropshipping.procurement_v2.submit'))
-                                    <form action="{{ route('admin.procurement.supplier_orders.submit', $spo->id) }}" method="POST" class="inline">
+                                    <form action="{{ route('admin.procurement.supplier_orders.submit', $spo->id) }}" method="POST" class="inline" onsubmit="return startProcProgress(this, 'submit', {{ max(1, $spo->items->count()) }});">
                                         @csrf
                                         <button type="submit" class="primary-button text-xs py-1 px-3 bg-blue-600 hover:bg-blue-700">
                                             {{ trans('procurement::app.batches.submit-to-aliexpress') }}
@@ -414,11 +414,134 @@
         </div>
     </div>
 
+    {{-- Blocking Progress Modal (Approve / Submit to AliExpress) --}}
+    <div
+        id="proc-progress-modal"
+        dir="rtl"
+        role="alertdialog"
+        aria-modal="true"
+        aria-live="assertive"
+        style="display: none; position: fixed; inset: 0; z-index: 100000; background-color: rgba(15, 23, 42, 0.72); backdrop-filter: blur(3px); align-items: center; justify-content: center; padding: 16px; cursor: wait;"
+    >
+        <div style="width: 100%; max-width: 460px; background-color: #ffffff; border-radius: 16px; box-shadow: 0 25px 60px rgba(0,0,0,0.35); border: 1px solid #e5e7eb; padding: 28px 26px; text-align: center; cursor: default;">
+            <div style="width: 54px; height: 54px; margin: 0 auto 14px; border-radius: 50%; border: 4px solid #e5e7eb; border-top-color: #1d4ed8; animation: procSpin 0.9s linear infinite;"></div>
+
+            <h3 id="proc-progress-title" style="margin: 0 0 8px; font-size: 17px; font-weight: 800; color: #0f172a;">
+                جاري تنفيذ العملية...
+            </h3>
+
+            <p id="proc-progress-step" style="margin: 0 0 18px; font-size: 13px; color: #475569; min-height: 20px;">
+                جاري تجهيز الطلبات والتحقق من البيانات...
+            </p>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: #1e293b;">
+                <span id="proc-progress-items-label">يرجى الانتظار...</span>
+                <span id="proc-progress-percent" style="font-family: monospace; color: #1d4ed8;">5%</span>
+            </div>
+
+            <div style="width: 100%; height: 12px; background-color: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 18px;">
+                <div
+                    id="proc-progress-bar"
+                    style="width: 5%; height: 100%; background: linear-gradient(90deg, #1d4ed8, #0ea5e9); border-radius: 999px; transition: width 0.5s ease;"
+                ></div>
+            </div>
+
+            <div style="padding: 10px 12px; border-radius: 10px; background-color: #fffbeb; border: 1px solid #fcd34d; color: #92400e; font-size: 12px; font-weight: 600; line-height: 1.6;">
+                ⚠️ يرجى عدم إغلاق الصفحة أو النقر على أي زر حتى تكتمل العملية وتُحدَّث الصفحة تلقائياً.
+            </div>
+        </div>
+    </div>
+
+    <style>
+        @keyframes procSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+
     @pushOnce('scripts')
         <script>
             let __procPendingForm = null;
+            let __procOperationRunning = false;
+            let __procProgressTimer = null;
+
+            window.startProcProgress = function (form, mode, itemsCount) {
+                if (__procOperationRunning) {
+                    return false;
+                }
+                __procOperationRunning = true;
+
+                const isApprove = mode === 'approve';
+                const totalItems = Math.max(1, parseInt(itemsCount || 1, 10));
+                const estimatedMs = Math.max(8000, totalItems * 2600);
+
+                document.getElementById('proc-progress-title').textContent = isApprove
+                    ? 'جاري اعتماد الدفعة وفحص الأصناف...'
+                    : 'جاري إرسال أمر الشراء إلى علي إكسبرس...';
+
+                document.getElementById('proc-progress-items-label').textContent =
+                    'عدد الأصناف قيد المعالجة: ' + totalItems;
+
+                const steps = isApprove
+                    ? [
+                        'جاري فحص توفر المخزون لدى علي إكسبرس...',
+                        'جاري التحقق من الأسعار وفروق التكلفة...',
+                        'جاري فحص خيارات الشحن المباشر لكل صنف...',
+                        'جاري حفظ نتائج الفحص واعتماد الدفعة...',
+                    ]
+                    : [
+                        'جاري التحقق المسبق من خيارات الشحن...',
+                        'جاري تجهيز بيانات العنوان الوطني والأصناف...',
+                        'جاري إرسال الطلب إلى واجهة علي إكسبرس...',
+                        'جاري استقبال أرقام الطلبات وحفظها في النظام...',
+                    ];
+
+                const bar = document.getElementById('proc-progress-bar');
+                const pct = document.getElementById('proc-progress-percent');
+                const stepEl = document.getElementById('proc-progress-step');
+                const modal = document.getElementById('proc-progress-modal');
+
+                bar.style.width = '6%';
+                pct.textContent = '6%';
+                stepEl.textContent = steps[0];
+                modal.style.display = 'flex';
+
+                // Prevent accidental double clicks across all buttons on the page
+                document.querySelectorAll('button, a').forEach(function (el) {
+                    if (el.tagName === 'BUTTON') {
+                        el.setAttribute('aria-disabled', 'true');
+                        if (el.type === 'submit') {
+                            el.style.pointerEvents = 'none';
+                        }
+                    }
+                });
+
+                const startTime = Date.now();
+                if (__procProgressTimer) {
+                    clearInterval(__procProgressTimer);
+                }
+                __procProgressTimer = setInterval(function () {
+                    const elapsed = Date.now() - startTime;
+                    const ratio = Math.min(1, elapsed / estimatedMs);
+                    // Ease smoothly up to 94% until the server finishes and reloads
+                    const eased = 1 - Math.pow(1 - ratio, 2);
+                    const value = Math.min(94, Math.max(6, Math.round(6 + eased * 88)));
+                    bar.style.width = value + '%';
+                    pct.textContent = value + '%';
+
+                    const stepIndex = Math.min(steps.length - 1, Math.floor((elapsed / estimatedMs) * steps.length));
+                    stepEl.textContent = steps[stepIndex];
+                }, 400);
+
+                return true;
+            };
 
             window.openProcConfirmModal = function (event, form) {
+                if (__procOperationRunning) {
+                    if (event) event.preventDefault();
+                    return false;
+                }
+
                 if (form.dataset.confirmed === '1') {
                     return true;
                 }
@@ -457,8 +580,18 @@
             };
 
             document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') {
+                if (e.key === 'Escape' && !__procOperationRunning) {
                     closeProcConfirmModal();
+                }
+            });
+
+            // Reset modal if user navigates back via browser bfcache
+            window.addEventListener('pageshow', function (event) {
+                if (event.persisted) {
+                    __procOperationRunning = false;
+                    if (__procProgressTimer) clearInterval(__procProgressTimer);
+                    const modal = document.getElementById('proc-progress-modal');
+                    if (modal) modal.style.display = 'none';
                 }
             });
         </script>
