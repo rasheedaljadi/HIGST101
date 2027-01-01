@@ -565,6 +565,7 @@ class ProcurementBatchService
                 'state' => ProcurementBatch::STATE_APPROVED,
                 'approved_by' => $actorId,
                 'approved_at' => now(),
+                'rejection_reason' => null,
             ]);
 
             foreach ($batch->supplierOrders as $spo) {
