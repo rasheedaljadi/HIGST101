@@ -74,6 +74,10 @@ class AliExpressProductSyncer
                     return;
                 }
 
+                if ($this->isTransientRateLimitError($e)) {
+                    throw $e;
+                }
+
                 $import->update([
                     'error' => Str::limit($this->getFriendlyErrorMessage($e), 1000),
                 ]);
@@ -147,9 +151,11 @@ class AliExpressProductSyncer
             ]);
 
         } catch (Throwable $e) {
-            $import->update([
-                'error' => Str::limit($this->getFriendlyErrorMessage($e), 1000),
-            ]);
+            if (! $this->isTransientRateLimitError($e)) {
+                $import->update([
+                    'error' => Str::limit($this->getFriendlyErrorMessage($e), 1000),
+                ]);
+            }
             throw $e;
         } finally {
             $lock->release();
@@ -448,6 +454,22 @@ class AliExpressProductSyncer
         }
 
         return (string) config('aliexpress.import.target_currency', 'USD');
+    }
+
+    /**
+     * Determine whether an exception is a transient rate-limit or circuit-breaker pause.
+     */
+    protected function isTransientRateLimitError(Throwable $e): bool
+    {
+        $err = strtolower($e->getMessage());
+
+        return str_contains($err, 'circuit breaker active')
+            || str_contains($err, 'local rate limiter')
+            || str_contains($err, 'maximum 50 calls per minute')
+            || str_contains($err, 'maximum 60 calls per minute')
+            || str_contains($err, 'appapicalllimit')
+            || str_contains($err, 'apicalllimit')
+            || str_contains($err, 'ban will last');
     }
 
     /**
