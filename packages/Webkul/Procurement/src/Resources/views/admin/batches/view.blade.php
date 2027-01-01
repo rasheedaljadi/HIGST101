@@ -70,6 +70,9 @@
                 if (str_contains($r, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
                     return 'تم بلوغ حد الاستعلام المؤقت لدى علي إكسبرس لهذا المنتج. يرجى الانتظار دقيقة واحدة ثم إعادة المحاولة.';
                 }
+                if (str_contains($r, 'BLACKLIST_BUYER_IN_LIST')) {
+                    return 'حظر هذا المتجر حساب المشتري على علي إكسبرس (BLACKLIST_BUYER_IN_LIST). يرجى إزالة منتجات هذا المتجر من الدفعة أو استبدالها من مورد آخر.';
+                }
 
                 return $r;
             }, $reasons);

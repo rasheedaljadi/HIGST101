@@ -289,9 +289,21 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
                 'selectedSkuId' => $resolvedFreightSkuId,
             ];
 
-            $freightRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, [
+            $freightReqPayload = [
                 'queryDeliveryReq' => $freightReq,
-            ]);
+            ];
+            $freightRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, $freightReqPayload);
+
+            // One automatic retry after 3s if AliExpress returns per-product 508 rate limit
+            if ($freightRes['ok']) {
+                $tmpBody = $freightRes['body']['aliexpress_ds_freight_query_response'] ?? $freightRes['body'] ?? [];
+                $tmpCode = (int) data_get($tmpBody, 'result.code', 200);
+                $tmpMsg = (string) data_get($tmpBody, 'result.msg', '');
+                if ($tmpCode === 508 || str_contains($tmpMsg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
+                    sleep(3);
+                    $freightRes = $this->apiClient->call('aliexpress.ds.freight.query', $auth->accessToken, $freightReqPayload);
+                }
+            }
 
             if (! $freightRes['ok']) {
                 $errCode = $freightRes['code'] ?? $freightRes['body']['error_response']['code'] ?? 'FREIGHT_QUERY_FAILED';
@@ -308,7 +320,33 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
             }
 
             $body = $freightRes['body']['aliexpress_ds_freight_query_response'] ?? $freightRes['body'] ?? [];
+            $primaryCode = (int) data_get($body, 'result.code', 200);
+            $primaryMsg = (string) data_get($body, 'result.msg', '');
             $options = data_get($body, 'result.delivery_options.delivery_option_d_t_o', []);
+
+            if ($primaryCode === 505 || str_contains($primaryMsg, 'DELIVERY_NOT_AVAILABLE')) {
+                return new AliExpressOrderPreflight(
+                    isSuccess: false,
+                    isDeliverableToDestination: false,
+                    destinationCountry: $country,
+                    resolvedSkuAttr: $resolvedSkuAttr,
+                    errorCode: 'DELIVERY_NOT_AVAILABLE_TO_YOUR_ADDRESS',
+                    errorMessage: "المنتج رقم ({$productId}) — المتغير ({$skuId}) — الكمية ({$qty}) غير قابل للشحن بهذه الكمية إلى عنوان المستودع ({$country}) لدى علي إكسبرس (DELIVERY_NOT_AVAILABLE_TO_YOUR_ADDRESS). يرجى تقليل الكمية أو تقسيم الطلب أو إزالة هذا الصنف من الدفعة ثم إعادة المحاولة.",
+                    rawDetails: $body
+                );
+            }
+
+            if ($primaryCode === 508 || str_contains($primaryMsg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT')) {
+                return new AliExpressOrderPreflight(
+                    isSuccess: false,
+                    isDeliverableToDestination: false,
+                    destinationCountry: $country,
+                    resolvedSkuAttr: $resolvedSkuAttr,
+                    errorCode: 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT',
+                    errorMessage: "تم بلوغ حد الاستعلام المؤقت لدى علي إكسبرس للمنتج رقم ({$productId}) (DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT). يرجى الانتظار دقيقة واحدة ثم إعادة المحاولة.",
+                    rawDetails: $body
+                );
+            }
 
             if (! is_array($options) || empty($options)) {
                 return new AliExpressOrderPreflight(
@@ -990,6 +1028,7 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
             'SHIPPING_SERVICE_NOT_AVAILABLE' => 'طريقة الشحن المطلوبة غير متوفرة لهذا المنتج إلى الوجهة المحددة',
             'NO_SKU_SPECIFIC_SHIPPING_OPTION' => 'لا تتوفر خيارات شحن لهذا المتغير إلى الوجهة المحددة',
             'BUYER_NOT_LEGAL' => 'حساب المشتري على علي إكسبرس مقيد أو غير مصرح له بإنشاء طلبات دروب شيبنج',
+            'BLACKLIST_BUYER_IN_LIST' => 'حظر هذا المتجر حساب المشتري على علي إكسبرس (BLACKLIST_BUYER_IN_LIST). يرجى إزالة منتجات هذا المتجر من الدفعة أو استبدالها من مورد آخر.',
             'ACCOUNT_UNAUTHORIZED' => 'انتهت صلاحية جلسة الربط مع علي إكسبرس، يرجى إعادة تسجيل الدخول من إدارة المفاتيح',
             'TOKEN_EXPIRED' => 'انتهت صلاحية رمز الوصول (Access Token) في علي إكسبرس، يرجى إعادة توثيق الحساب',
             'ORDER_CREATION_LIMIT_EXCEEDED' => 'تم تجاوز الحد الأقصى المسموح به لإنشاء الطلبات مؤقتاً على علي إكسبرس',
