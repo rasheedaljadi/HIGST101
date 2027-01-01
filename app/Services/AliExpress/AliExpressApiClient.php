@@ -142,15 +142,32 @@ class AliExpressApiClient
                     $banSeconds = (int) $matches[1];
                 }
 
-                $banUntilTime = time() + $banSeconds + 30;
-                Cache::put('aliexpress:api:ban_until', $banUntilTime, $banSeconds + 30);
-                Cache::put('aliexpress:api:ban_reason', (string) $message, $banSeconds + 30);
+                // Short transient pause (e.g., "ban will last 1 seconds"): wait inline and retry
+                // instead of tripping a global 31s circuit breaker that aborts multi-item batches.
+                if ($banSeconds <= 10 && $attempt < $maxRetries) {
+                    $waitSeconds = max(2, $banSeconds + 1);
+                    Log::channel('aliexpress')->warning('AliExpress short rate limit pause — retrying inline', [
+                        'method' => $method,
+                        'ban_seconds' => $banSeconds,
+                        'wait_seconds' => $waitSeconds,
+                        'attempt' => $attempt,
+                    ]);
+                    sleep($waitSeconds);
+
+                    continue;
+                }
+
+                $cooldown = max(5, $banSeconds + 5);
+                $banUntilTime = time() + $cooldown;
+                Cache::put('aliexpress:api:ban_until', $banUntilTime, $cooldown);
+                Cache::put('aliexpress:api:ban_reason', (string) $message, $cooldown);
 
                 Log::channel('aliexpress')->error('AliExpress API Rate Limit Hit - Circuit Breaker Tripped', [
                     'method' => $method,
                     'code' => $code,
                     'message' => $message,
                     'ban_seconds' => $banSeconds,
+                    'cooldown_seconds' => $cooldown,
                 ]);
 
                 return [
