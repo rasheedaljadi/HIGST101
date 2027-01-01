@@ -59,6 +59,19 @@
                 ->latest('id')
                 ->first();
             $reasons = $lastHaltLog?->details['reasons'] ?? [];
+            $spoIds = $batch->supplierOrders->pluck('id')->all();
+            if (! empty($spoIds)) {
+                $latestFailedEpo = \Webkul\Procurement\Models\ExternalPlatformOrder::whereIn('supplier_purchase_order_id', $spoIds)
+                    ->where('normalized_status', \Webkul\Procurement\Models\ExternalPlatformOrder::STATUS_SUBMISSION_FAILED)
+                    ->latest('id')
+                    ->first();
+                if ($latestFailedEpo && (! empty($latestFailedEpo->failure_message) || ! empty($latestFailedEpo->failure_code))) {
+                    $epoReason = trim((string) ($latestFailedEpo->failure_message ?: $latestFailedEpo->failure_code));
+                    if (! in_array($epoReason, $reasons, true)) {
+                        array_unshift($reasons, $epoReason);
+                    }
+                }
+            }
             if (! empty($batch->rejection_reason) && ! in_array($batch->rejection_reason, $reasons, true)) {
                 array_unshift($reasons, $batch->rejection_reason);
             }
@@ -73,10 +86,14 @@
                 if (str_contains($r, 'BLACKLIST_BUYER_IN_LIST')) {
                     return 'حظر هذا المتجر حساب المشتري على علي إكسبرس (BLACKLIST_BUYER_IN_LIST). يرجى إزالة منتجات هذا المتجر من الدفعة أو استبدالها من مورد آخر.';
                 }
+                if (str_contains($r, 'PROMOTION-QUANTITY-LIMIT')) {
+                    return 'أحد المنتجات ذات الكمية الأكبر من (1) عليه عرض ترويجي يقيّد الكمية المسموحة في علي إكسبرس (PROMOTION-QUANTITY-LIMIT). لم يحدد علي إكسبرس رقم المنتج داخل الرد، لذلك تم تمييز جميع الأصناف ذات الكمية (> 1) أدناه مع زر (إزالة المنتج).';
+                }
 
                 return $r;
             }, $reasons);
             $allReasonsText = implode("\n", $reasons);
+            $isPromoQtyLimit = str_contains($allReasonsText, 'PROMOTION-QUANTITY-LIMIT');
             $isTransient508Only = ! empty($reasons)
                 && collect($reasons)->every(fn ($msg) => str_contains($msg, '(508)') || str_contains($msg, 'DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT'));
         @endphp
@@ -265,6 +282,9 @@
                                                             break;
                                                         }
                                                     }
+                                                } elseif ($isPromoQtyLimit && (int) $item->qty_ordered > 1) {
+                                                    $itemHasProblem = true;
+                                                    $itemProblemReason = 'كمية أكبر من (1) — قد يكون هذا الصنف مقيّداً بعرض ترويجي لدى علي إكسبرس (PROMOTION-QUANTITY-LIMIT). يمكنك إزالته مؤقتاً لتمرير باقي الدفعة.';
                                                 }
                                             }
                                         @endphp
