@@ -1079,6 +1079,7 @@ class AliExpressOrderSubmissionGateway implements AliExpressOrderGateway
             'NO_SKU_SPECIFIC_SHIPPING_OPTION' => 'لا تتوفر خيارات شحن لهذا المتغير إلى الوجهة المحددة',
             'BUYER_NOT_LEGAL' => 'حساب المشتري على علي إكسبرس مقيد أو غير مصرح له بإنشاء طلبات دروب شيبنج',
             'BLACKLIST_BUYER_IN_LIST' => 'حظر هذا المتجر حساب المشتري على علي إكسبرس (BLACKLIST_BUYER_IN_LIST). يرجى إزالة منتجات هذا المتجر من الدفعة أو استبدالها من مورد آخر.',
+            'PROMOTION-QUANTITY-LIMIT' => 'أحد المنتجات في الدفعة عليه عرض ترويجي يقيّد الكمية المسموحة للطلب الواحد (PROMOTION-QUANTITY-LIMIT). يرجى تقليل كمية الصنف ذي العرض الترويجي أو تقسيمه على طلبات منفصلة ثم إعادة المحاولة.',
             'ACCOUNT_UNAUTHORIZED' => 'انتهت صلاحية جلسة الربط مع علي إكسبرس، يرجى إعادة تسجيل الدخول من إدارة المفاتيح',
             'TOKEN_EXPIRED' => 'انتهت صلاحية رمز الوصول (Access Token) في علي إكسبرس، يرجى إعادة توثيق الحساب',
             'ORDER_CREATION_LIMIT_EXCEEDED' => 'تم تجاوز الحد الأقصى المسموح به لإنشاء الطلبات مؤقتاً على علي إكسبرس',

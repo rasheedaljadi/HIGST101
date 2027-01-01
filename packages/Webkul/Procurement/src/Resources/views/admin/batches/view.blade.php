@@ -436,7 +436,10 @@
 
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: #1e293b;">
                 <span id="proc-progress-items-label">يرجى الانتظار...</span>
-                <span id="proc-progress-percent" style="font-family: monospace; color: #1d4ed8;">5%</span>
+                <span style="display: flex; align-items: center; gap: 10px;">
+                    <span id="proc-progress-elapsed" style="font-family: monospace; color: #64748b;">00:00</span>
+                    <span id="proc-progress-percent" style="font-family: monospace; color: #1d4ed8;">5%</span>
+                </span>
             </div>
 
             <div style="width: 100%; height: 12px; background-color: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 18px;">
@@ -473,7 +476,7 @@
 
                 const isApprove = mode === 'approve';
                 const totalItems = Math.max(1, parseInt(itemsCount || 1, 10));
-                const estimatedMs = Math.max(8000, totalItems * 2600);
+                const estimatedMs = Math.max(12000, totalItems * 6000);
 
                 document.getElementById('proc-progress-title').textContent = isApprove
                     ? 'جاري اعتماد الدفعة وفحص الأصناف...'
@@ -498,11 +501,13 @@
 
                 const bar = document.getElementById('proc-progress-bar');
                 const pct = document.getElementById('proc-progress-percent');
+                const elapsedEl = document.getElementById('proc-progress-elapsed');
                 const stepEl = document.getElementById('proc-progress-step');
                 const modal = document.getElementById('proc-progress-modal');
 
                 bar.style.width = '6%';
                 pct.textContent = '6%';
+                if (elapsedEl) elapsedEl.textContent = '00:00';
                 stepEl.textContent = steps[0];
                 modal.style.display = 'flex';
 
@@ -528,6 +533,13 @@
                     const value = Math.min(94, Math.max(6, Math.round(6 + eased * 88)));
                     bar.style.width = value + '%';
                     pct.textContent = value + '%';
+
+                    if (elapsedEl) {
+                        const secs = Math.floor(elapsed / 1000);
+                        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+                        const ss = String(secs % 60).padStart(2, '0');
+                        elapsedEl.textContent = mm + ':' + ss;
+                    }
 
                     const stepIndex = Math.min(steps.length - 1, Math.floor((elapsed / estimatedMs) * steps.length));
                     stepEl.textContent = steps[stepIndex];
